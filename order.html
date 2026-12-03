@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en-CA">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Order — Sydney on the Farm</title>
+<meta name="description" content="Send Sydney an order request: pick your treats, a pickup date and tell us about any allergies. We will confirm by reply.">
+<meta name="theme-color" content="#FBF6EE">
+<link rel="icon" href="favicon.ico" sizes="any">
+<link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
+<link rel="icon" href="icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Sydney on the Farm">
+<meta property="og:title" content="Order — Sydney on the Farm">
+<meta property="og:description" content="Send Sydney an order request: pick your treats, a pickup date and tell us about any allergies. We will confirm by reply.">
+<link rel="canonical" href="https://sydneyonthefarm.ca/order.html">
+<meta property="og:url" content="https://sydneyonthefarm.ca/order.html">
+<meta property="og:image" content="https://sydneyonthefarm.ca/assets/img/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Sydney on the Farm badge: a red barn with wheat, a rolling pin and a whisk">
+<meta property="og:locale" content="en_CA">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preload" href="assets/fonts/Fraunces-SoftSemiBold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/NunitoSans-Regular.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="orn" viewBox="0 0 46 22"><path d="M23 4l5 7-5 7-5-7z" fill="currentColor"/><path d="M11 11c-3-4-1-7 2-8 1 3 0 6-2 8zm0 0c-3 4-1 7 2 8 1-3 0-6-2-8zM35 11c3-4 1-7-2-8-1 3 0 6 2 8zm0 0c3 4 1 7-2 8-1-3 0-6 2-8z" fill="#C9A67C"/></symbol></svg>
+<div class="draft-bar" role="note">First draft · text in <span class="ph">[square brackets]</span> is a placeholder that still needs real info</div>
+<header class="site-header">
+  <div class="bar">
+    <a class="brand" href="index.html" aria-label="Sydney on the Farm, home">
+      <img src="assets/img/badge-clean.svg" alt="" width="52" height="52">
+      <span>Sydney on the Farm</span>
+    </a>
+    <nav aria-label="Main">
+      <a href="index.html#about">About</a>
+      <a href="products.html">Products</a>
+      <a href="order.html" aria-current="page">Order</a>
+      <a href="disclaimer.html">Food info</a>
+    </nav>
+  </div>
+  <div class="rule"></div>
+</header>
+
+<main id="main">
+<section class="page-head wrap">
+  <p class="script">let's talk treats</p>
+  <h1>Order request</h1>
+  <div class="orn" aria-hidden="true"><svg><use href="#orn"/></svg></div>
+  <p class="lead">Choose what you'd like and when you'd need it. This is a request, not a final order: we'll reply to confirm what's available, the price and how pickup or delivery will be arranged.</p>
+</section>
+<section class="section" style="padding-top:20px">
+  <div class="wrap narrow">
+
+    <div class="notice" id="soon-note" hidden role="status"><strong>Online ordering opens soon.</strong> We're still getting this form ready, so it can't send requests yet. In the meantime, please get in touch directly: <span class="ph">[contact email]</span> or <span class="ph">[@instagram handle]</span>.</div>
+    <div class="notice ok" id="ok-note" hidden role="status"><strong>Thank you!</strong> We've got your request and will reply soon to confirm.<p class="ok-follow">Your order number is <strong id="ok-order-num"></strong>. You can check its status later in the <a href="https://app.sydneyonthefarm.ca/" rel="noopener">Sydney on the Farm Direct app</a>.</p></div>
+    <div class="notice" id="fail-note" hidden role="alert"><strong>Sorry, that didn't go through.</strong> <span id="fail-msg"></span><span id="fail-fallback">Please try again in a moment, or contact us directly: <span class="ph">[contact email]</span>. Your items are still here, so you can try again.</span></div>
+
+    <form id="order-form" novalidate>
+      <div class="form-card">
+        <h2>1. What would you like?</h2>
+        <p class="hint" style="margin:-6px 0 8px">Set a quantity for each item you want. Items you added on the Products page are filled in for you. Seasonal items may not always be available.</p>
+        <ul class="order-lines" id="order-lines"><li class="loading-note">Loading products…</li></ul>
+        <p class="err" id="items-err" role="alert"></p>
+        <p style="margin-top:12px"><button type="button" class="link-btn" id="clear-btn">Clear all quantities</button></p>
+      </div>
+
+      <div class="form-card">
+        <h2>2. When you need it</h2>
+        <div class="field">
+          <label for="pickup_date">Needed by</label>
+          <input type="date" id="pickup_date" name="pickup_date" required aria-describedby="pickup_date-hint pickup_date-err">
+          <p class="hint" id="pickup_date-hint">Please allow at least <span id="lead-days">3</span> days. Earliest: <span id="earliest-date"></span>. Orders are for Parkland County, near Devon, Alberta. We'll share the exact details once your order is confirmed. <span class="ph">[Confirm pickup days/times, notice needed, and delivery or market options]</span></p>
+          <p class="err" id="pickup_date-err" role="alert"></p>
+        </div>
+        <fieldset class="field method-field">
+          <legend>Pickup or delivery?</legend>
+          <div class="method-opts">
+            <label class="method-opt"><input type="radio" name="method" value="pickup" checked><span>Pickup</span></label>
+            <label class="method-opt"><input type="radio" name="method" value="delivery"><span>Delivery</span></label>
+            <label class="method-opt"><input type="radio" name="method" value="either"><span>Either</span></label>
+          </div>
+          <p class="hint" id="method-hint">Delivery/pickup arranged with Sydney directly.</p>
+        </fieldset>
+      </div>
+
+      <div class="form-card">
+        <h2>3. About you</h2>
+        <div class="grid-2">
+          <div class="field">
+            <label for="name">Your name</label>
+            <input type="text" id="name" name="name" autocomplete="name" required aria-describedby="name-err">
+            <p class="err" id="name-err" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="phone">Phone / text <span class="muted small">(optional)</span></label>
+            <input type="tel" id="phone" name="phone" autocomplete="tel" aria-describedby="phone-err">
+            <p class="err" id="phone-err" role="alert"></p>
+          </div>
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" name="email" autocomplete="email" required aria-describedby="email-hint email-err">
+          <p class="hint" id="email-hint">We'll email you when Sydney accepts your order, and again when it's ready.</p>
+          <p class="err" id="email-err" role="alert"></p>
+        </div>
+        <div class="field">
+          <label for="allergy">Allergies or things we should avoid</label>
+          <textarea id="allergy" name="allergy"></textarea>
+          <p class="hint">We bake in a home kitchen and can't promise any treat is free of an allergen. Please read our <a href="disclaimer.html">food information</a> and tell us here about any allergy. <span class="ph">[Allergen info to be confirmed]</span></p>
+        </div>
+        <div class="field">
+          <label for="notes">Anything else? <span class="muted small">(custom or themed requests, flavours, questions)</span></label>
+          <textarea id="notes" name="notes"></textarea>
+        </div>
+        <div class="field check">
+          <input type="checkbox" id="ack" name="ack">
+          <label for="ack">I understand these treats are made in a home kitchen that is not subject to inspection, and are not for resale.</label>
+        </div>
+        <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
+        <div class="form-actions">
+          <button type="submit" class="btn" id="submit-btn">Send my order request</button>
+          <span class="small muted">No payment is taken on this page. <span class="ph">[Confirm how payment works]</span></span>
+        </div>
+      </div>
+    </form>
+    <p class="center app-teaser"><strong>Sydney on the Farm Direct app</strong> <span class="app-soon">coming soon</span><br><a href="https://app.sydneyonthefarm.ca/" rel="noopener">Get the Sydney on the Farm Direct app</a></p>
+  </div>
+</section>
+</main>
+<footer class="site-footer">
+  <picture><source type="image/webp" srcset="assets/img/badge-cream.webp"><img src="assets/img/badge-cream.png" alt="Sydney on the Farm badge" width="120" height="120" loading="lazy"></picture>
+  <p class="foot-name">Sydney on the Farm</p>
+  <p>Parkland County, near Devon, Alberta</p>
+  <p class="small"><span class="ph">[contact email]</span> · <span class="ph">[@instagram handle]</span></p>
+  <p class="foot-links small"><a href="products.html">Products</a> <a href="order.html">Order</a> <a href="disclaimer.html">Food information &amp; disclaimer</a></p>
+  <p class="small"><a href="https://app.sydneyonthefarm.ca/" rel="noopener">Get the Sydney on the Farm Direct app</a> <span class="app-soon">coming soon</span></p>
+  <p class="foot-legal">Prepared in a home kitchen that is not subject to inspection.<br>Not for resale.</p>
+  <p class="small copy">© 2026 Sydney on the Farm · Formerly Sydney Bakes on the Farm.</p>
+</footer>
+
+<script src="assets/js/config.js"></script>
+<script src="assets/js/common.js"></script>
+<script src="assets/js/order.js"></script>
+</body>
+</html>
