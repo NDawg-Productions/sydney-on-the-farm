@@ -1,7 +1,7 @@
-/* Products page: renders cards from assets/data/products.json with a category filter. */
+/* Products page: renders cards from assets/data/products.json with an Available now / Coming soon filter and a category filter. */
 (function () {
   var S = window.SOTF, grid = document.getElementById('product-grid'), filters = document.getElementById('filters');
-  var data, current = 'all';
+  var data, current = 'all', avail = 'now', availBox = document.getElementById('avail-filters'), countEl = document.getElementById('menu-count');
 
   function card(p) {
     var orderable = S.isOrderable(p);
@@ -34,12 +34,23 @@
       '<h3 style="font-size:1.25rem;color:var(--red-text)">' + S.esc(p.name) + '</h3><p>' + S.esc(p.description) + '</p>' + price + allergens + note + action + '</div></article>';
   }
 
+  /* "Available now" = what can be ordered today; "Coming soon" = everything on the menu that cannot be ordered yet (no prices invented). */
+  function inAvail(p) { return avail === 'now' ? S.isOrderable(p) : !S.isOrderable(p); }
   function render() {
-    var list = data.products.filter(function (p) { return current === 'all' || p.category === current; });
-    grid.innerHTML = list.length ? list.map(card).join('') : '<p class="empty">Nothing here yet. Check back soon.</p>';
+    var inTab = data.products.filter(inAvail);
+    var cats = {}; inTab.forEach(function (p) { cats[p.category] = true; });
+    if (current !== 'all' && !cats[current]) current = 'all';
+    var list = inTab.filter(function (p) { return current === 'all' || p.category === current; });
+    var empty = avail === 'now' ? 'Nothing is available to order right now. Have a look at "Coming soon".' : 'Nothing is listed as coming soon right now. Check back soon.';
+    grid.innerHTML = list.length ? list.map(card).join('') : '<p class="empty">' + empty + '</p>';
+    // category chips: only categories that have something in this tab (the "All" chip always stays)
     Array.prototype.forEach.call(filters.querySelectorAll('.chip'), function (b) {
-      b.setAttribute('aria-pressed', String(b.getAttribute('data-cat') === current));
+      var id = b.getAttribute('data-cat'); b.hidden = id !== 'all' && !cats[id];
+      b.setAttribute('aria-pressed', String(id === current));
     });
+    filters.hidden = Object.keys(cats).length < 2;
+    Array.prototype.forEach.call(availBox.querySelectorAll('.chip'), function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-avail') === avail)); });
+    if (countEl) countEl.textContent = list.length ? list.length + (list.length === 1 ? ' item' : ' items') + (avail === 'soon' ? ' coming soon. Not available to order yet.' : ' available to order.') : '';
   }
 
   function buildFilters() {
@@ -49,6 +60,11 @@
       var b = e.target.closest('.chip'); if (!b) return;
       current = b.getAttribute('data-cat'); render();
       if (history.replaceState) history.replaceState(null, '', current === 'all' ? location.pathname : '#' + current);
+    });
+    availBox.addEventListener('click', function (e) {
+      var b = e.target.closest('.chip'); if (!b) return;
+      avail = b.getAttribute('data-avail'); current = 'all'; render();
+      if (history.replaceState) history.replaceState(null, '', avail === 'soon' ? '#coming-soon' : location.pathname);
     });
   }
 
@@ -64,7 +80,8 @@
   S.loadProducts().then(function (d) {
     data = d; buildFilters();
     var h = location.hash.replace('#', '');
-    if (h && d.categories.some(function (c) { return c.id === h; })) current = h;
+    if (h === 'coming-soon') avail = 'soon';
+    else if (h && d.categories.some(function (c) { return c.id === h; })) { current = h; if (!d.products.some(function (p) { return p.category === h && S.isOrderable(p); })) avail = 'soon'; }
     render();
   }).catch(function () {
     grid.innerHTML = '<p class="empty">We couldn\'t load the product list just now. Please refresh.</p>';

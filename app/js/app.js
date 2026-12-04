@@ -41,12 +41,38 @@ const maxQtyForRemaining = (p, opt, remaining) => {
   if (!(remaining > 0)) return 0;
   return snapQtyDown(remaining / per, p);
 };
+/* Custom Orders: more than the threshold (3 dozen) is a Custom Order request that Sydney always approves. Rules come from the Sheet
+   (ordering.custom_orders); with an older backend there are none and everything behaves as before. */
+const customCfg = () => { const c = DATA?.ordering?.custom_orders; return c && c.enabled ? c : null; };
+const cartDozens = cart => roundQty(cart.reduce((t, l) => { const p = BY[l.product_id]; return p ? t + lineDozens(p, (p.options || []).find(x => x.id === l.option_id), l.quantity) : t; }, 0));
+const cartIsCustom = cart => { const c = customCfg(); return !!c && cartDozens(cart) > c.threshold_dozens + 1e-9; };
+const dozensText = n => roundQty(n) + ' dozen';
+const noticeText = d => d % 7 === 0 ? (d / 7 === 1 ? '1 week' : (d / 7) + ' weeks') : d + ' days';
+const autoConfirms = () => !!customCfg()?.auto_confirm;
+/* closed = no backend yet, or the weekly window is shut / sold out / paused, except a custom order may be requested any day */
+const orderingClosedFor = cart => {
+  if (isEndpointMissing()) return true;
+  const o = DATA?.ordering; if (!o || o.open !== false) return false;
+  return !(cartIsCustom(cart) && customCfg().anytime && !o.paused);
+};
+/* a message when this cart can't be sent as it is (too big for this week's dozens, or past the custom-order maximum) */
+const cartBlock = cart => {
+  const c = customCfg(), o = DATA?.ordering, dz = cartDozens(cart);
+  if (c && dz > c.threshold_dozens + 1e-9) return c.max_dozens > 0 && dz > c.max_dozens + 1e-9 ? `Custom orders in the app go up to ${dozensText(c.max_dozens)}. Please reduce your order, or email ${CONFIG.CONTACT_EMAIL} about a larger one.` : '';
+  if (o && !o.unlimited && o.remaining_dozens != null && o.open !== false && dz > o.remaining_dozens + 1e-9) return o.remaining_dozens > 0 ? `Only ${dozensText(o.remaining_dozens)} left this week. Please reduce your order.` : 'This week\u2019s dozens are spoken for.';
+  return '';
+};
+const customNotice = (c, cart) => `<div class="notice custom" role="status"><b>${cart ? 'This is a Custom Order.' : 'Custom orders'}</b> Orders over ${dozensText(c.threshold_dozens)} are custom orders. Sydney reviews every one and emails you the payment link once she approves it, so nothing is confirmed or charged yet. Please choose a date at least ${c.min_lead_days} days away (about ${noticeText(c.min_lead_days)}\u2019 notice).${c.anytime ? ' Custom orders can be requested any day.' : ''}</div>`;
 const remainingAfterCart = (exceptIndex = -1) => {
-  const o = DATA?.ordering;
-  if (!o || o.unlimited || o.remaining_dozens == null) return null;
+  const o = DATA?.ordering, c = customCfg();
+  let base;
+  if (c) base = c.max_dozens > 0 ? c.max_dozens : null;      /* custom orders aren't limited by this week's dozens; the app stops at the custom-order maximum */
+  else if (!o || o.unlimited || o.remaining_dozens == null) base = null;
+  else base = o.remaining_dozens;
+  if (base == null) return null;
   let used = 0;
   store.getCart().forEach((l, i) => { if (i === exceptIndex) return; const p = BY[l.product_id]; if (p) used += lineDozens(p, (p.options || []).find(x => x.id === l.option_id), l.quantity); });
-  return roundQty(o.remaining_dozens - used);
+  return roundQty(base - used);
 };
 const contactLinks = () => {
   const email = `<a href="mailto:${esc(CONFIG.CONTACT_EMAIL)}">${esc(CONFIG.CONTACT_EMAIL)}</a>`;
@@ -164,8 +190,8 @@ const pad = n => String(n).padStart(2, '0');
 const ymd = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 const pickupDayName = () => (DATA && DATA.ordering && DATA.ordering.pickup_day) || CONFIG.PICKUP_DAY || '';
 const pickupSpots = () => (DATA && DATA.ordering && DATA.ordering.pickup_locations && DATA.ordering.pickup_locations.length) ? DATA.ordering.pickup_locations : (CONFIG.PICKUP_LOCATIONS || []);
-const minNeededBy = () => {
-  const d = new Date(); d.setDate(d.getDate() + (Number(CONFIG.MIN_LEAD_DAYS) || 0));
+const minNeededBy = (custom = false) => {
+  const d = new Date(); d.setDate(d.getDate() + (custom && customCfg() ? customCfg().min_lead_days : (Number(CONFIG.MIN_LEAD_DAYS) || 0)));
   let iso = ymd(d);
   const day = pickupDayName();
   if (day) {
@@ -230,19 +256,26 @@ function homeView() {
 const footer = () => `<footer class="foot"><p>Sydney on the Farm <span class="direct-tag">Direct</span> · Parkland County, near Devon, AB</p>
   <p>Prepared in a home kitchen that is not subject to inspection. Not for resale. <a href="${esc(CONFIG.DISCLAIMER_URL)}">Disclaimer</a></p></footer>`;
 
-let filter = 'all';
+let filter = 'all', availFilter = 'now';      /* menu: 'now' = Available now (default), 'soon' = Coming soon */
+/* "Available now" = what can be ordered today; "Coming soon" = everything on the menu that can't be ordered yet (no prices invented). */
 function menuView() {
-  const cats = DATA.categories.map(c => { const ps = DATA.products.filter(p => p.category === c.id); return { ...c, n: ps.length, soon: ps.length && ps.every(p => !orderable(p)) }; }).filter(c => c.n);
-  const list = DATA.products.filter(p => filter === 'all' || p.category === filter)
-    .sort((a, b) => (orderable(b) - orderable(a)));
+  const inTab = DATA.products.filter(p => availFilter === 'now' ? orderable(p) : !orderable(p));
+  const cats = DATA.categories.map(c => ({ ...c, n: inTab.filter(p => p.category === c.id).length })).filter(c => c.n);
+  if (filter !== 'all' && !cats.some(c => c.id === filter)) filter = 'all';
+  const list = inTab.filter(p => filter === 'all' || p.category === filter);
+  const empty = availFilter === 'now' ? 'Nothing is available to order right now. Have a look at "Coming soon".' : 'Nothing is listed as coming soon right now. Check back soon.';
   return `<h1>Menu</h1>
   ${weekBanner()}
-  <div class="chips" role="group" aria-label="Filter by category">
-    <button class="chip" type="button" data-filter="all" aria-pressed="${filter === 'all'}">All</button>
-    ${cats.map(c => `<button class="chip" type="button" data-filter="${esc(c.id)}" aria-pressed="${filter === c.id}">${esc(c.label)}${c.soon ? ' <small>· soon</small>' : ''}</button>`).join('')}
+  <div class="chips chips-avail" role="group" aria-label="Show items available now or coming soon">
+    <button class="chip" type="button" data-avail="now" aria-pressed="${availFilter === 'now'}">Available now</button>
+    <button class="chip" type="button" data-avail="soon" aria-pressed="${availFilter === 'soon'}">Coming soon</button>
   </div>
-  <p class="small muted" id="menu-count" aria-live="polite">${list.length} item${list.length === 1 ? '' : 's'}</p>
-  <div class="grid">${list.map(p => card(p, 'h2')).join('')}</div>${footer()}`;
+  ${cats.length > 1 ? `<div class="chips" role="group" aria-label="Filter by category">
+    <button class="chip" type="button" data-filter="all" aria-pressed="${filter === 'all'}">All</button>
+    ${cats.map(c => `<button class="chip" type="button" data-filter="${esc(c.id)}" aria-pressed="${filter === c.id}">${esc(c.label)}</button>`).join('')}
+  </div>` : ''}
+  <p class="small muted" id="menu-count" role="status" aria-live="polite">${list.length} item${list.length === 1 ? '' : 's'}${availFilter === 'soon' ? ' coming soon. Not available to order yet.' : ' available to order.'}</p>
+  ${list.length ? `<div class="grid">${list.map(p => card(p, 'h2')).join('')}</div>` : `<p class="notice" role="status">${empty}</p>`}${footer()}`;
 }
 
 
@@ -307,20 +340,23 @@ function cartView() {
   const cart = store.getCart().filter(l => BY[l.product_id]);
   if (!cart.length) return `<h1>Cart</h1><div class="empty card"><img src="${BADGE}" alt="" width="120" height="120"><h2>Your cart is empty</h2><p>Have a look at what Sydney is baking.</p><a class="btn" href="#/menu">Browse the menu</a></div>`;
   const tot = cartTotals(cart, 'pickup', '');
-  const closed = isOrderingClosed(DATA && DATA.ordering);
+  const isCustom = cartIsCustom(cart), closed = orderingClosedFor(cart), block = cartBlock(cart), c = customCfg();
   return `<div class="narrow"><h1>Cart</h1>
   ${weekBanner()}
+  ${isCustom ? customNotice(c, true) : ''}
   <ul class="lines">${cart.map((l, i) => { const p = BY[l.product_id], o = optLabel(p, l.option_id), lt = lineTotal(p, l.option_id, l.quantity); return `<li class="line">
     <div class="thumb">${photo(p)}</div>
     <div><div class="nm">${esc(p.name)}</div><div class="sub">${o ? esc(o) + ' · ' : ''}${packPrices(p) ? packPriceText(p) : (money(unitPrice(p, l.option_id)) + ' each')}${lt != null ? ' · ' + money(lt) : ''}</div><button class="linkbtn" type="button" data-remove="${i}">Remove<span class="hp"> ${esc(p.name)}</span></button></div>
     ${cartQty(p, l, i)}
   </li>`; }).join('')}</ul>
   <div class="totals"><span>Estimated total</span><span>${totalText(tot)}</span></div>
-  <p class="small muted">Nothing is charged in the app. After Sydney confirms your order, she'll email you a Square payment link with your total.</p>
-  ${isEndpointMissing() ? comingSoonNotice() : (closed ? `<p class="notice" role="status">${DATA.ordering ? `<b>${esc(DATA.ordering.message_short)}</b> ${esc(DATA.ordering.message)}` : 'Ordering is closed just now.'}</p>` : `<a class="btn btn-block" href="#/checkout">Request this order</a>`)}
+  <p class="small muted">${isCustom ? 'Nothing is charged in the app. Sydney reviews every custom order and emails you a Square payment link with your total once she approves it.' : (autoConfirms() ? 'Nothing is charged in the app. Your order is confirmed right away, and you get a Square payment link with your total on the next screen and by email.' : "Nothing is charged in the app. After Sydney confirms your order, she'll email you a Square payment link with your total.")}</p>
+  ${block ? `<p class="notice" role="alert">${esc(block)}</p>` : ''}
+  ${isEndpointMissing() ? comingSoonNotice() : (closed ? `<p class="notice" role="status">${DATA.ordering ? `<b>${esc(DATA.ordering.message_short)}</b> ${esc(DATA.ordering.message)}` : 'Ordering is closed just now.'}</p>` : (block ? '' : `<a class="btn btn-block" href="#/checkout">${isCustom ? 'Request this custom order' : (autoConfirms() ? 'Place this order' : 'Request this order')}</a>`))}
   <p style="text-align:center;margin-top:.8rem"><a href="#/menu">Keep browsing</a></p></div>`;
 }
 
+const sendLabel = isCustom => { const demo = isDemo() ? ' (demo)' : ''; return (isCustom ? 'Send custom order request' : (autoConfirms() ? 'Place my order' : 'Send order request')) + demo; };
 function checkoutView() {
   const cart = store.getCart().filter(l => BY[l.product_id]);
   if (isEndpointMissing()) {
@@ -329,7 +365,9 @@ function checkoutView() {
     <p style="text-align:center;margin-top:.8rem"><a href="#/menu">Back to the menu</a></p>`;
   }
   if (!cart.length) return cartView();
-  if (isOrderingClosed(DATA && DATA.ordering)) {
+  const isCustom = cartIsCustom(cart), c = customCfg(), block = cartBlock(cart);
+  if (block) return cartView();
+  if (orderingClosedFor(cart)) {
     const o = DATA && DATA.ordering;
     const notice = isEndpointMissing() ? comingSoonNotice() : `<div class="notice" role="status"><strong>${esc(o && o.message_short ? o.message_short : 'Ordering is closed just now.')}</strong> ${esc(o && o.message ? o.message : '')}</div>`;
     return `<a class="back" href="#/cart">‹ Cart</a><h1>Request your order</h1>
@@ -337,21 +375,22 @@ function checkoutView() {
     <aside class="card summary" aria-label="Order summary"><h2>Your order</h2><ul class="lines">${cart.map(l => { const p = BY[l.product_id], o = optLabel(p, l.option_id); return `<li><span>${qtyLabel(l.quantity, p)} ${esc(p.name)}${o ? ' (' + esc(o) + ')' : ''}</span><span>${money(lineTotal(p, l.option_id, l.quantity))}</span></li>`; }).join('')}</ul><a class="small" href="#/cart">Edit cart</a></aside>
     <p style="text-align:center;margin-top:.8rem"><a href="#/menu">Back to the menu</a></p>`;
   }
-  const me = store.getPref('customer', {}), min = minNeededBy();
+  const me = store.getPref('customer', {}), min = minNeededBy(isCustom);
   const pickupDay = pickupDayName();
-  return `<a class="back" href="#/cart">‹ Cart</a><h1>Request your order</h1>
+  return `<a class="back" href="#/cart">‹ Cart</a><h1>${isCustom ? 'Request your custom order' : (autoConfirms() ? 'Place your order' : 'Request your order')}</h1>
   ${weekBanner()}
+  ${isCustom ? customNotice(c, true) : ''}
   ${isDemo() ? `<p class="notice ink"><b>Demo mode:</b> your order will only be saved on this device. Nothing is sent to Sydney yet.</p>` : ''}
   <div class="checkout-cols">
   <form id="checkout" class="form card" novalidate>
     <div class="field"><label class="lbl" for="name">Your name <span class="req" aria-hidden="true">*</span></label>
       <input id="name" name="name" type="text" autocomplete="name" required value="${esc(me.name)}" aria-describedby="name-err"><div class="err" id="name-err"></div></div>
     <div class="field"><label class="lbl" for="email">Email <span class="req" aria-hidden="true">*</span></label>
-      <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required value="${esc(me.email)}" aria-describedby="email-hint email-err"><div class="hint" id="email-hint">We'll email you when Sydney accepts your order, and again when it's ready.</div><div class="err" id="email-err"></div></div>
+      <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required value="${esc(me.email)}" aria-describedby="email-hint email-err"><div class="hint" id="email-hint">${isCustom ? "We'll email you when Sydney approves your custom order, and again when it's ready." : (autoConfirms() ? "We'll email your order confirmation and payment link, and again when it's ready." : "We'll email you when Sydney accepts your order, and again when it's ready.")}</div><div class="err" id="email-err"></div></div>
     <div class="field"><label class="lbl" for="phone">Phone <span class="muted small">(optional)</span></label>
       <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" value="${esc(me.phone)}"></div>
     <div class="field"><label class="lbl" for="needed">Pickup / delivery date <span class="req" aria-hidden="true">*</span></label>
-      <input id="needed" name="needed" type="date" required min="${min}" ${pickupDay ? `step="7" value="${min}"` : ''} aria-describedby="needed-hint needed-err"><div class="hint" id="needed-hint">${pickupDay ? `Pickup and delivery are on ${esc(pickupDay)}s. ` : ''}Earliest: ${niceDate(min)}.</div><div class="err" id="needed-err"></div></div>
+      <input id="needed" name="needed" type="date" required min="${min}" ${pickupDay ? `step="7" value="${min}"` : ''} aria-describedby="needed-hint needed-err"><div class="hint" id="needed-hint">${pickupDay ? `Pickup and delivery are on ${esc(pickupDay)}s. ` : ''}Earliest: ${niceDate(min)}.${isCustom ? ` Custom orders need about ${noticeText(c.min_lead_days)}\u2019 notice.` : ''}</div><div class="err" id="needed-err"></div></div>
     <fieldset class="field"><legend>Pickup or delivery?</legend>
       <div class="radios opts">${[['pickup', 'Pickup (free)'], ['delivery', 'Delivery']].map(([v, t], i) => `<label class="opt"><input type="radio" name="method" value="${v}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join('')}</div></fieldset>
     <fieldset class="field" id="location-field"><legend>Pickup spot</legend>
@@ -368,9 +407,9 @@ function checkoutView() {
     <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input id="website" name="website" type="text" tabindex="-1" autocomplete="off"></div>
     <div class="legal"><p>Prepared in a home kitchen that is not subject to inspection.</p><p class="nfr">Not for resale.</p></div>
     <div class="field"><label class="check"><input id="ack" type="checkbox" required aria-describedby="ack-err"><span>I understand this food is home-prepared in a kitchen that is not inspected, and it is not for resale. <a href="${esc(CONFIG.DISCLAIMER_URL)}" target="_blank" rel="noopener">Read the disclaimer</a></span></label><div class="err" id="ack-err"></div></div>
-    <button class="btn btn-block" id="send" type="submit">${isDemo() ? 'Send order request (demo)' : 'Send order request'}</button>
+    <button class="btn btn-block" id="send" type="submit">${sendLabel(isCustom)}</button>
     <div class="err" id="send-err" role="alert"></div>
-    <p class="small muted" style="margin-top:.6rem">No payment is taken in the app. After Sydney confirms your order, she'll email you a Square payment link with your total.</p>
+    <p class="small muted" style="margin-top:.6rem">${isCustom ? 'No payment is taken in the app. Sydney reviews every custom order and emails you a Square payment link with your total once she approves it.' : (autoConfirms() ? "No payment is taken in the app. Your order is confirmed right away, and you'll get a Square payment link with your total on the next screen and by email." : "No payment is taken in the app. After Sydney confirms your order, she'll email you a Square payment link with your total.")}</p>
   </form>
   <aside class="card summary" aria-label="Order summary"><h2>Your order</h2><ul class="lines">${cart.map(l => { const p = BY[l.product_id], o = optLabel(p, l.option_id); return `<li><span>${qtyLabel(l.quantity, p)} ${esc(p.name)}${o ? ' (' + esc(o) + ')' : ''}</span><span>${money(lineTotal(p, l.option_id, l.quantity))}</span></li>`; }).join('')}</ul><div class="totals" id="checkout-totals"><span>Estimated total</span><span>${totalText(cartTotals(cart))}</span></div><a class="small" href="#/cart">Edit cart</a></aside>
   </div>`;
@@ -382,24 +421,37 @@ const STEPS = `<ol class="timeline">
   <li><b>Sydney reviews your request</b>She checks she can bake it for your date.</li>
   <li><b>You get an email when it's accepted</b>That email has your total, order number, and a Square payment link. Please pay the exact amount and put your order number in the payment note. If she can't fit it in, she'll let you know.</li>
   <li><b>Another email when it's complete</b>Your order is baked and packaged. Pick it up on Thursday at the spot you chose, or Sydney will be in touch about delivery.</li></ol>`;
+const STEPS_CONFIRMED = `<ol class="timeline">
+  <li><b>Pay with Square</b>Please pay the exact total and put your order number in the payment note. We also emailed you the link.</li>
+  <li><b>Sydney bakes your order</b>She'll be in touch if anything changes.</li>
+  <li><b>An email when it's complete</b>Your order is baked and packaged. Pick it up on Thursday at the spot you chose, or Sydney will be in touch about delivery.</li></ol>`;
+const STEPS_CUSTOM = `<ol class="timeline">
+  <li><b>Sydney reviews your custom order</b>She reviews every custom order herself and checks she can make it for your date.</li>
+  <li><b>You get an email when she approves it</b>That email has your total, order number, and the Square payment link. Please pay the exact amount and put your order number in the payment note. If she can't make it, she'll let you know.</li>
+  <li><b>Another email when it's complete</b>Your order is baked and packaged. Pick it up at the spot you chose, or Sydney will be in touch about delivery.</li></ol>`;
+const safeLink = u => /^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? u : '';
 function doneView(id) {
   const o = store.getOrders().find(o => o.order_id === id);
   if (!o) return notFound();
+  const custom = o.order_type === 'custom', confirmed = o.confirmed === true, link = confirmed ? safeLink(o.payment_link) : '';
   return `<div class="narrow done card">
     <img src="img/badge-hero.webp" alt="" width="120" height="120" style="width:120px;margin:0 auto .4rem">
-    <p class="script">Thank you!</p><h1>Order request ${o.demo ? 'saved' : 'sent'}</h1>
+    <p class="script">Thank you!</p><h1>${confirmed ? 'Order confirmed' : (custom ? 'Custom order request ' : 'Order request ') + (o.demo ? 'saved' : 'sent')}</h1>
     ${o.demo ? `<p class="notice ink small">Demo mode: this order is only saved on this device. Sydney hasn't received it.</p>` : ''}
     <p>Your order number</p><div class="ord">${esc(o.order_id)}</div>
     ${o.total_text ? `<p class="small">Total: <b>${esc(o.total_text)}</b></p>` : (o.total != null ? `<p class="small">Total: <b>$${Number(o.total).toFixed(2)} CAD</b></p>` : '')}
     <p class="small">For <b>${esc(niceDate(o.payload.pickup.requested_date))}</b> · ${esc(methodLine(o.payload))}</p>
-    <p>Sydney will confirm your order and email you the payment link with your total.</p>
-    <h2 style="margin-top:1rem">What happens next</h2>${STEPS}
-    <a class="btn btn-block" href="#/orders">View my orders</a>
+    ${confirmed ? `<p>Your order is confirmed. ${esc(link && o.payment_instructions ? o.payment_instructions : 'Sydney will email you payment details.')}</p>
+      ${link ? `<a class="btn btn-block" id="pay-square" href="${esc(link)}" rel="noopener">Pay with Square</a><p class="small muted" style="margin-top:.4rem">We've also emailed you the total and this payment link.</p>` : ''}`
+      : (custom ? `<p><b>Your custom order isn't confirmed yet.</b> Sydney reviews every custom order. Once she approves it, she'll email you the payment link with your total.</p>`
+      : `<p>Sydney will confirm your order and email you the payment link with your total.</p>`)}
+    <h2 style="margin-top:1rem">What happens next</h2>${confirmed ? STEPS_CONFIRMED : (custom ? STEPS_CUSTOM : STEPS)}
+    <a class="btn btn-block" href="#/orders" style="margin-top:.6rem">View my orders</a>
     <p style="margin-top:.8rem"><a href="#/menu">Back to the menu</a></p></div>`;
 }
 
-const ST_CLASS = { 'Pending review': 'st-pending', 'Accepted / in progress': 'st-accepted', 'Declined': 'st-declined', 'Complete': 'st-complete' };
-const ST_DESC = { 'Pending review': 'Sydney has your request and will review it soon.', 'Accepted / in progress': 'Sydney can bake it. You got an email.', 'Declined': "Sydney can't fill it this time.", 'Complete': 'Baked and packaged. Pick it up on Thursday, or Sydney will be in touch about delivery.' };
+const ST_CLASS = { 'Pending review': 'st-pending', 'Custom - pending review': 'st-pending', 'Accepted / in progress': 'st-accepted', 'Declined': 'st-declined', 'Complete': 'st-complete' };
+const ST_DESC = { 'Pending review': 'Sydney has your request and will review it soon.', 'Custom - pending review': 'Sydney reviews every custom order and will email you the payment link once she approves it.', 'Accepted / in progress': 'Confirmed. Sydney is baking it. Your email has the total and the Square payment link.', 'Declined': "Sydney can't fill it this time.", 'Complete': 'Baked and packaged. Pick it up on Thursday, or Sydney will be in touch about delivery.' };
 function ordersView() {
   const all = store.getOrders();
   return `<div class="narrow"><h1>My orders</h1>
@@ -409,7 +461,7 @@ function ordersView() {
     <div class="order-head"><div><div class="order-id" id="o-${esc(o.order_id)}">${esc(o.order_id)}</div><div class="small muted">Needed by ${esc(niceDate(o.payload.pickup.requested_date))}${o.demo ? ' · demo' : ''}</div></div>
     <span class="status ${ST_CLASS[o.status] || 'st-pending'}" data-status="${esc(o.order_id)}">${esc(o.status)}</span></div>
     <ul class="order-items">${o.payload.items.map(i => `<li>${i.quantity} × ${esc(i.name)}${i.option_label ? ' (' + esc(i.option_label) + ')' : ''}</li>`).join('')}</ul>
-    <div class="order-actions"><button class="btn btn-small btn-olive" type="button" data-check="${esc(o.order_id)}">Check status</button>
+    <div class="order-actions">${o.status === 'Accepted / in progress' && o.confirmed === true && safeLink(o.payment_link) ? `<a class="btn btn-small" href="${esc(safeLink(o.payment_link))}" rel="noopener">Pay with Square</a>` : ''}<button class="btn btn-small btn-olive" type="button" data-check="${esc(o.order_id)}">Check status</button>
     <button class="linkbtn" type="button" data-forget="${esc(o.order_id)}">Remove from this device</button>
     ${o.checked_at ? `<span class="small muted">Checked ${esc(new Date(o.checked_at).toLocaleString('en-CA', { dateStyle: 'medium', timeStyle: 'short' }))}</span>` : ''}</div>
   </article>`).join('')}</div>`}
@@ -463,6 +515,7 @@ function route() {
 function bind(r, a) {
   $('[data-dismiss-ios]')?.addEventListener('click', e => { store.setPref('iosHintDismissed', true); e.target.closest('section').remove(); });
   $('[data-install]')?.addEventListener('click', promptInstall);
+  if (r === 'menu') $$('[data-avail]').forEach(b => b.addEventListener('click', () => { availFilter = b.dataset.avail; filter = 'all'; route(); $(`[data-avail="${b.dataset.avail}"]`)?.focus(); }));
   if (r === 'menu') $$('[data-filter]').forEach(b => b.addEventListener('click', () => { filter = b.dataset.filter; route(); $(`[data-filter="${CSS.escape(filter)}"]`)?.focus(); }));
   if (r === 'product') {
     const f = $('#add-form'); if (!f) return; const q = $('#qty');
@@ -484,7 +537,7 @@ function bind(r, a) {
 }
 
 function bindCheckout() {
-  const f = $('#checkout'); if (!f || isOrderingClosed(DATA && DATA.ordering)) return;
+  const f = $('#checkout'); if (!f || orderingClosedFor(store.getCart().filter(l => BY[l.product_id]))) return;
   const v = id => ($('#' + id).value || '').trim();
   const err = (id, m) => { $('#' + id + '-err').textContent = m || ''; const el = $('#' + id); if (el) el.setAttribute('aria-invalid', m ? 'true' : 'false'); };
   f.addEventListener('input', e => { const id = e.target.id; if (id && $('#' + id + '-err')) err(id, ''); });
@@ -493,9 +546,10 @@ function bindCheckout() {
     let ok = true;
     if (!v('name')) { err('name', 'Please tell us your name.'); ok = false; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) { err('email', v('email') ? "That email address doesn't look right." : 'Please add your email so Sydney can reply.'); ok = false; }
-    const nb = v('needed'), min = minNeededBy();
+    const cart0 = store.getCart().filter(l => BY[l.product_id]), custom0 = cartIsCustom(cart0);
+    const nb = v('needed'), min = minNeededBy(custom0);
     if (!nb) { err('needed', 'Please choose the date you need your order.'); ok = false; }
-    else if (nb < min) { err('needed', `Please choose ${niceDate(min)} or later.`); ok = false; }
+    else if (nb < min) { err('needed', custom0 ? `Custom orders need about ${noticeText(customCfg().min_lead_days)}\u2019 notice. Please choose ${niceDate(min)} or later.` : `Please choose ${niceDate(min)} or later.`); ok = false; }
     const pd = pickupDayName();
     if (nb && nb >= min && pd && new Date(nb + 'T12:00:00').getDay() !== ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(pd)) { err('needed', `Pickup and delivery are on ${pd}s. Please choose ${niceDate(min)} or another ${pd}.`); ok = false; }
     const method = f.querySelector('[name=method]:checked').value, loc = f.querySelector('[name=location]:checked')?.value || '', area = f.querySelector('[name=delivery_area]:checked')?.value || '';
@@ -518,7 +572,8 @@ function bindCheckout() {
       allergy_note: v('allergy') || null,
       acknowledgements: { home_kitchen_not_for_resale: true }
     };
-    if (isOrderingClosed(DATA && DATA.ordering)) { err('send', (DATA.ordering && DATA.ordering.message) || 'Ordering is closed just now.'); return; }
+    if (orderingClosedFor(cart)) { err('send', (DATA.ordering && DATA.ordering.message) || 'Ordering is closed just now.'); return; }
+    if (cartBlock(cart)) { err('send', cartBlock(cart)); return; }
     if (!isDemo() && !navigator.onLine) { err('send', "You're offline. Your cart is saved, so try again when you're back online."); return; }
     const btn = $('#send'); btn.disabled = true; btn.textContent = 'Sending…';
     try {
@@ -526,12 +581,12 @@ function bindCheckout() {
       store.setPref('customer', payload.customer);
       const tot = cartTotals(cart, method, area);
       const totalTextSaved = res.total_text || (tot.total_known ? ('$' + Number(tot.total).toFixed(2) + ' CAD') : (tot.subtotal != null && tot.delivery_pending ? ('$' + Number(tot.subtotal).toFixed(2) + ' CAD + delivery (Sydney will confirm)') : ''));
-      store.saveOrder({ order_id: res.order_id, status: res.status, demo: !!res.demo, created_at: payload.submitted_at, payload: { ...payload, order_id: res.order_id }, total: res.total != null ? res.total : tot.total, total_text: totalTextSaved });
+      store.saveOrder({ order_id: res.order_id, status: res.status, demo: !!res.demo, order_type: res.order_type || 'regular', confirmed: res.confirmed === true, payment_link: res.payment_link || '', payment_instructions: res.payment_instructions || '', created_at: payload.submitted_at, payload: { ...payload, order_id: res.order_id }, total: res.total != null ? res.total : tot.total, total_text: totalTextSaved });
       store.setCart([]);
       location.hash = '#/done/' + encodeURIComponent(res.order_id);
     } catch (x) {
       err('send', (x && x.message && !/^HTTP |fetch|network|offline/i.test(x.message) && x.message.length < 240) ? x.message : "Sorry, your order didn't go through. Your cart is saved. Please try again in a moment.");
-      btn.disabled = false; btn.textContent = 'Send order request';
+      btn.disabled = false; btn.textContent = sendLabel(custom0);
     }
   });
 }

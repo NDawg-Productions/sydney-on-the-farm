@@ -9,7 +9,22 @@
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
-  function minNeededBy() { var t = new Date(); t.setDate(t.getDate() + LEAD); return ymd(t); }
+  /* Custom Orders: more than the threshold (3 dozen) switches the form to a Custom Order request that Sydney always approves.
+     The rules come from the Sheet (ordering.custom_orders); without them (older backend) the form behaves as before. */
+  function customCfg() { var c = ordering && ordering.custom_orders; return c && c.enabled ? c : null; }
+  function cartDozens() {
+    var t = 0;
+    Array.prototype.forEach.call(linesEl.querySelectorAll('[data-q]'), function (inp) {
+      var q = parseFloat(inp.value); if (!(q > 0)) return;
+      var p = byId[inp.getAttribute('data-q')]; if (p) t += S.lineDozens(p, null, q);
+    });
+    return S.roundQty(t);
+  }
+  function isCustomNow() { var c = customCfg(); return !!c && cartDozens() > c.threshold_dozens + 1e-9; }
+  function leadDays() { return isCustomNow() ? customCfg().min_lead_days : LEAD; }
+  function dozensText(n) { return S.roundQty(n) + ' dozen'; }
+  function noticeText(days) { return days % 7 === 0 ? (days / 7 === 1 ? '1 week' : (days / 7) + ' weeks') : days + ' days'; }
+  function minNeededBy() { var t = new Date(); t.setDate(t.getDate() + leadDays()); return ymd(t); }
   function niceDate(iso) {
     var p = (iso || '').split('-');
     if (p.length !== 3) return iso;
@@ -30,11 +45,13 @@
     dt.setDate(dt.getDate() + ahead);
     return ymd(dt);
   }
+  var dateTouched = false;
+  d.addEventListener('change', function () { dateTouched = true; });
   function setDateMin() {
     var min = minNeededBy();
     if (pickupDay()) min = nextPickupOnOrAfter(min, pickupDay());
     d.min = min;
-    if (pickupDay()) { d.step = '7'; if (!d.value || d.value < min) d.value = min; }
+    if (pickupDay()) { d.step = '7'; if (!d.value || d.value < min || !dateTouched) d.value = min; }
     var early = document.getElementById('earliest-date'); if (early) early.textContent = niceDate(min);
     var dn = document.getElementById('pickup-day-name'); if (dn && pickupDay()) dn.textContent = pickupDay();
   }
@@ -70,6 +87,8 @@
 
   function remainingFor(slug) {
     var left = ordering && ordering.remaining_dozens != null && !ordering.unlimited ? ordering.remaining_dozens : null;
+    var cc = customCfg();
+    if (cc) left = cc.max_dozens > 0 ? cc.max_dozens : null;      /* custom orders are not limited by this week's dozens; the form stops at the custom-order maximum */
     if (left == null) return null;
     var used = 0;
     Array.prototype.forEach.call(linesEl.querySelectorAll('[data-q]'), function (inp) {
@@ -140,6 +159,7 @@
       var p = byId[inp.getAttribute('data-q')]; if (!p) return;
       items.push({ line_total: S.lineTotal(p, null, q) });
     });
+    updateMode();
     if (!items.length) { box.hidden = true; return; }
     var tot = S.orderTotals(items, chosenMethod(), chosenDeliveryArea());
     box.hidden = false;
@@ -151,6 +171,49 @@
     if (tamt) tamt.innerHTML = tot.total_known ? S.priceText(tot.total) : (tot.subtotal != null && tot.delivery_pending ? S.priceText(tot.subtotal) + ' + delivery' : S.priceText(null));
   }
   linesEl.addEventListener('change', function (e) { if (e.target && e.target.getAttribute('data-q')) render(true); });
+
+  var modeBlock = false;
+  function updateMode() {
+    var c = customCfg(), custom = isCustomNow(), dz = cartDozens(), msg = '';
+    var note = document.getElementById('custom-note'), hint = document.getElementById('custom-hint');
+    if (hint) {
+      if (!c) hint.hidden = true;
+      else {
+        hint.hidden = false;
+        hint.textContent = (c.auto_confirm ? 'Orders up to ' + dozensText(c.threshold_dozens) + ' are confirmed right away. ' : '') + 'Orders over ' + dozensText(c.threshold_dozens) +
+          ' are custom orders: Sydney reviews every one and emails you the payment link once she approves it (about ' + noticeText(c.min_lead_days) + '\u2019 notice).' +
+          (c.anytime ? ' Custom orders can be requested any day.' : '');
+      }
+    }
+    if (note) {
+      note.hidden = !custom;
+      var nt = document.getElementById('custom-note-text');
+      if (custom && nt) nt.textContent = 'Sydney reviews every custom order. She will email you the payment link once she approves it, so nothing is confirmed or charged yet. Please choose a date at least ' + c.min_lead_days + ' days away.';
+    }
+    var cd = document.getElementById('custom-date-hint'); if (cd) { cd.hidden = !custom; var cdn = document.getElementById('custom-days'); if (cdn && c) cdn.textContent = c.min_lead_days; }
+    /* sizes that can't be ordered */
+    modeBlock = false;
+    if (custom && c.max_dozens > 0 && dz > c.max_dozens + 1e-9) { msg = 'Custom orders on this form go up to ' + dozensText(c.max_dozens) + '. Please reduce your order, or email ' + (CFG.CONTACT_EMAIL || 'hi@sydneyonthefarm.ca') + ' about a larger one.'; modeBlock = true; }
+    else if (!custom && ordering && !ordering.unlimited && ordering.remaining_dozens != null && ordering.open !== false && dz > ordering.remaining_dozens + 1e-9) {
+      msg = ordering.remaining_dozens > 0 ? 'Only ' + dozensText(ordering.remaining_dozens) + ' left this week. Please reduce your order.' : 'This week\u2019s dozens are spoken for.'; modeBlock = true;
+    }
+    var er = document.getElementById('items-err'); if (er && (msg || er.getAttribute('data-mode'))) { er.textContent = msg; if (msg) er.setAttribute('data-mode', '1'); else er.removeAttribute('data-mode'); }
+    if (typeof setDateMin === 'function' && d) { var wasTouched = dateTouched; setDateMin(); dateTouched = wasTouched; }
+    refreshSubmit();
+  }
+  function refreshSubmit() {
+    var btn = document.getElementById('submit-btn'), hintEl = document.getElementById('submit-hint'); if (!btn) return;
+    var c = customCfg(), custom = isCustomNow(), closed = !!(ordering && ordering.open === false);
+    var customOK = custom && !!c && c.anytime && !(ordering && ordering.paused);
+    var auto = !!(c && c.auto_confirm);
+    btn.disabled = (closed && !customOK) || modeBlock;
+    if (custom) btn.textContent = 'Send my custom order request';
+    else if (closed) btn.textContent = ordering.sold_out ? 'Sold out this week' : (ordering.message_short || 'Orders closed');
+    else btn.textContent = auto ? 'Place my order' : 'Send my order request';
+    if (hintEl) hintEl.textContent = custom ? "No payment is taken on this page. Sydney reviews every custom order and will email you a Square payment link with your total once she approves it."
+      : (auto ? "No payment is taken on this page. Your order is confirmed right away, and you'll get a Square payment link with your total on the next screen and by email."
+              : "No payment is taken on this page. After Sydney confirms your order, she'll email you a Square payment link with your total.");
+  }
 
   function collectItems() {
     var items = [];
@@ -186,7 +249,7 @@
     setErr('location', '');
     var date = val('pickup_date'), min = minNeededBy();
     if (!date) { setErr('pickup_date', 'Please choose the date you need your order.'); good = false; }
-    else if (date < min) { setErr('pickup_date', 'Please choose ' + niceDate(min) + ' or later.'); good = false; }
+    else if (date < min) { setErr('pickup_date', isCustomNow() ? 'Custom orders need about ' + noticeText(leadDays()) + '\u2019 notice. Please choose ' + niceDate(min) + ' or later.' : 'Please choose ' + niceDate(min) + ' or later.'); good = false; }
     else if (pickupDay() && new Date(date + 'T12:00:00').getDay() !== ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(pickupDay())) {
       setErr('pickup_date', 'Pickup and delivery are on ' + pickupDay() + 's. Please choose ' + niceDate(nextPickupOnOrAfter(date, pickupDay())) + ' or another ' + pickupDay() + '.'); good = false;
     }
@@ -242,13 +305,26 @@
   function showOk(orderId, res) {
     var num = document.getElementById('ok-order-num');
     if (num) num.textContent = orderId || '';
-    var totLine = document.getElementById('ok-total-line');
+    var title = document.getElementById('ok-title'), totLine = document.getElementById('ok-total-line'), pay = document.getElementById('ok-pay-line');
+    var wrap = document.getElementById('ok-pay-wrap'), btn = document.getElementById('ok-pay-btn'), em = document.getElementById('ok-email-line');
     var text = '';
     if (res && res.total_text) text = 'The total is ' + res.total_text + '.';
     else if (res && res.total != null) text = 'The total is $' + Number(res.total).toFixed(2) + ' CAD.';
     if (totLine) totLine.textContent = text;
-    var pay = document.getElementById('ok-pay-line');
-    if (pay) pay.textContent = 'Sydney will confirm your order and email you the payment link with your total.';
+    var link = res && typeof res.payment_link === 'string' && /^https:\/\/[^\s"'<>]+$/.test(res.payment_link) ? res.payment_link : '';
+    var confirmed = !!(res && res.confirmed === true), custom = !!(res && res.order_type === 'custom');
+    if (wrap) wrap.hidden = true; if (em) em.hidden = true;
+    if (confirmed) {
+      if (title) title.textContent = 'Thank you \u2014 your order is confirmed!';
+      if (pay) pay.textContent = (res.payment_instructions && link) ? res.payment_instructions : 'Sydney will email you payment details.';
+      if (link && btn && wrap) { btn.href = link; wrap.hidden = false; if (em) em.hidden = false; }
+    } else if (custom) {
+      if (title) title.textContent = 'Thank you \u2014 we\u2019ve got your custom order request.';
+      if (pay) pay.textContent = 'Sydney reviews every custom order. Your order isn\u2019t confirmed yet. Once she approves it, she will email you the payment link with your total.';
+    } else {
+      if (title) title.textContent = 'Thank you \u2014 we\u2019ve got your order request.';
+      if (pay) pay.textContent = 'Sydney will confirm your order and email you the payment link with your total.';
+    }
     ok.hidden = false;
     ok.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -259,7 +335,7 @@
     var items = collectItems();
     if (!validate(items)) { var first = form.querySelector('.err:not(:empty)'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (document.getElementById('website').value) return; /* honeypot */
-    if (ordering && ordering.open === false) {
+    if (ordering && ordering.open === false && !(isCustomNow() && customCfg().anytime && !ordering.paused)) {
       applyOrdering();
       var week = document.getElementById('week-note'); if (week) week.scrollIntoView({ behavior: 'smooth', block: 'center' });
       return;
@@ -267,7 +343,7 @@
     if (!CFG.ORDER_ENDPOINT) {            /* no backend yet: friendly note, nothing is sent */
       soon.hidden = false; soon.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
     }
-    var btn = document.getElementById('submit-btn'); btn.disabled = true; btn.textContent = 'Sending…';
+    var btn = document.getElementById('submit-btn'); var btnLabel = btn.textContent; btn.disabled = true; btn.textContent = 'Sending…';
     /* Content-Type is text/plain with a JSON string body on purpose: it is a CORS "simple request", so no
        preflight is needed (Google Apps Script web apps cannot answer one). Backends should JSON.parse the body. */
     var headers = { 'Content-Type': 'text/plain;charset=utf-8' };
@@ -287,7 +363,7 @@
       .then(function (data) {
         var id = data.order_id || body.order_id;
         S.setCart([]);
-        form.reset();
+        form.reset(); dateTouched = false;
         setDateMin(); renderLocations(); syncMethod();
         render();
         showOk(id, data);
@@ -295,7 +371,7 @@
       .catch(function (err) {
         showFail(err && err.fromServer ? err.message : null);
       })
-      .then(function () { btn.disabled = false; btn.textContent = 'Send my order request'; });
+      .then(function () { btn.disabled = false; refreshSubmit(); });
   });
 
   form.addEventListener('change', function (e) {
@@ -312,9 +388,7 @@
       week.className = S.orderingBannerClass(ordering);
       week.innerHTML = '<strong>' + S.esc(ordering.message_short) + '</strong> ' + S.esc(ordering.message);
     }
-    var closed = !!(ordering && ordering.open === false);
-    if (btn) { btn.disabled = closed; if (closed) btn.textContent = ordering.sold_out ? 'Sold out this week' : (ordering.message_short || 'Orders closed'); else btn.textContent = 'Send my order request'; }
-    setDateMin();
+    setDateMin(); refreshSubmit();
   }
   S.loadProducts().then(function (data) {
     products = data.products; products.forEach(function (p) { byId[p.slug] = p; }); ordering = data.ordering || null;

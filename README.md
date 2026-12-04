@@ -11,7 +11,7 @@ Pages: `index.html` (home), `products.html`, `order.html`, `disclaimer.html` (fo
 - Preview locally: `python3 -m http.server 8080`, then open http://localhost:8080 and http://localhost:8080/app/.
 
 ## Ordering
-`ORDER_ENDPOINT` in `assets/js/config.js` and `ENDPOINT` in `app/js/config.js` point at the Google Apps Script web app (`/exec` URL). Regular cookies are $15 per half dozen and $28 per dozen. The Square payment link is not on the website: Sydney confirms each order, then the customer is emailed the link with their total and order number. The request format is in `docs/ORDER_PAYLOAD.md`.
+`ORDER_ENDPOINT` in `assets/js/config.js` and `ENDPOINT` in `app/js/config.js` point at the Google Apps Script web app (`/exec` URL). Regular cookies are $15 per half dozen and $28 per dozen. Orders of 3 dozen cookies or fewer are confirmed right away: the confirmation screen and email show the total, order number and the Square payment link (the link comes from the backend's Settings, it is not hard-coded here). Orders over 3 dozen are Custom Orders (about 2 weeks' notice): Sydney always reviews them, and the payment link is emailed once she approves. The menu has Available now (default) and Coming soon filters. The request format is in `docs/ORDER_PAYLOAD.md`.
 
 ## The Direct app
 The PWA is scoped to `/app/` (`manifest.webmanifest` `start_url`/`scope`, and the service worker at `/app/sw.js`). This site does not register a service worker at the root. If one is added later, do not give it scope `/`, or it will take over the app.

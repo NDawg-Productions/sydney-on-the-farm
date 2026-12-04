@@ -241,3 +241,11 @@ legend,label.lbl{display:block;font-weight:800;font-size:.92rem;margin-bottom:.3
 }
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 #main:focus,#main:focus-visible{outline:none}
+/* availability chips (Available now / Coming soon) and custom-order notice */
+.chips-avail{padding-bottom:.4rem}
+.chips-avail .chip{min-height:44px;padding-left:1.1rem;padding-right:1.1rem}
+.notice.custom{background:#F8E7D3;box-shadow:inset 0 0 0 1.5px #D9A06B;color:var(--ink)}
+.notice.custom b{color:#7A2E12}
+#pay-square{margin-top:.6rem}
+/* keep the cart amount picker inside the card on narrow phones ("4 dozen (48 cookies)" is long) */
+.line>div{min-width:0}.line select{max-width:10.5rem}

@@ -141,6 +141,11 @@ p{margin-bottom:1.1em}
 
 /* products page */
 .filters{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:8px 0 30px}
+.filters-avail{margin-bottom:14px}
+.filters-avail .chip{padding:9px 22px;min-height:44px}
+#filters{margin-top:0}
+#menu-count{margin:-14px 0 22px}
+#menu-count:empty{display:none}
 .chip{font:inherit;font-weight:700;font-size:.95rem;background:var(--cream);color:var(--ink);border:1.5px solid var(--oat);border-radius:999px;padding:7px 18px;cursor:pointer}
 .chip:hover{border-color:var(--red)}
 .chip[aria-pressed="true"]{background:var(--red);border-color:var(--red);color:var(--cream)}
@@ -234,3 +239,6 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--olive);outline-o
 .site-footer .app-soon{color:var(--nude)}
 .app-teaser{margin-top:28px;font-size:.95rem}
 .page-head .lead{margin-left:auto;margin-right:auto;max-width:34em}
+.notice.custom-note{background:#F8E7D3;border-color:#D9A06B;margin:14px 0 0}
+.notice.custom-note strong{color:#7A2E12}
+#ok-pay-btn{display:inline-block;text-decoration:none}

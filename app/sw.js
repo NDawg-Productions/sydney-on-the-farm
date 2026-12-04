@@ -1,5 +1,5 @@
 /* Service worker: app shell cache-first, products.json network-first, offline page fallback. */
-const VERSION = 'sotf-direct-v8';
+const VERSION = 'sotf-direct-v9';
 const SHELL = [
   '/app/', '/app/index.html', '/app/offline.html', '/app/manifest.webmanifest', '/app/favicon.ico',
   '/app/css/app.css', '/app/js/app.js', '/app/js/api.js', '/app/js/store.js', '/app/js/config.js',

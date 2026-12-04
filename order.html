@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Order — Sydney on the Farm</title>
-<meta name="description" content="Send Sydney an order request: pick your treats, a pickup date and tell us about any allergies. We will confirm by reply.">
+<meta name="description" content="Order cookies from Sydney: pick your treats, a pickup date and tell us about any allergies. Orders up to 3 dozen are confirmed right away; bigger orders are custom orders Sydney reviews.">
 <meta name="theme-color" content="#FBF6EE">
 <link rel="icon" href="favicon.ico" sizes="any">
 <link rel="icon" href="icon-32.png" type="image/png" sizes="32x32">
@@ -13,7 +13,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Sydney on the Farm">
 <meta property="og:title" content="Order — Sydney on the Farm">
-<meta property="og:description" content="Send Sydney an order request: pick your treats, a pickup date and tell us about any allergies. We will confirm by reply.">
+<meta property="og:description" content="Order cookies from Sydney: pick your treats, a pickup date and tell us about any allergies. Orders up to 3 dozen are confirmed right away; bigger orders are custom orders Sydney reviews.">
 <link rel="canonical" href="https://sydneyonthefarm.ca/order.html">
 <meta property="og:url" content="https://sydneyonthefarm.ca/order.html">
 <meta property="og:image" content="https://sydneyonthefarm.ca/assets/img/og-image.png">
@@ -48,24 +48,26 @@
 <main id="main">
 <section class="page-head wrap">
   <p class="script">let's talk treats</p>
-  <h1>Order request</h1>
+  <h1>Place an order</h1>
   <div class="orn" aria-hidden="true"><svg><use href="#orn"/></svg></div>
-  <p class="lead">Send Sydney an order request. Orders open Friday and close at the end of the day Tuesday, with free pickup on Thursday. Regular cookies are $15 per ½ dozen or $28 per dozen.</p>
+  <p class="lead">Order from Sydney. Orders up to 3 dozen are confirmed right away. Orders open Friday and close at the end of the day Tuesday, with free pickup on Thursday. Regular cookies are $15 per ½ dozen or $28 per dozen. Bigger orders are custom orders that Sydney reviews, with about 2 weeks' notice.</p>
 </section>
 <section class="section" style="padding-top:20px">
   <div class="wrap narrow">
 
     <div class="notice" id="week-note" hidden role="status"></div>
     <div class="notice" id="soon-note" role="status"><strong>Online ordering coming soon.</strong> You can browse the <a href="products.html">menu</a> now. To request cookies in the meantime, email <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> or message us on <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">Instagram</a> or <a href="https://www.facebook.com/sydneybakesonthefarm" rel="noopener">Facebook</a>.</div>
-    <div class="notice ok" id="ok-note" hidden role="status"><strong>Thank you — we've got your order request.</strong><p class="ok-follow">Your order number is <strong id="ok-order-num"></strong>. <span id="ok-total-line"></span></p><p class="ok-follow" id="ok-pay-line">Sydney will confirm your order and email you the payment link with your total.</p><p class="ok-follow">You can check its status later in the <a href="https://www.sydneyonthefarm.ca/app/" rel="noopener">Sydney on the Farm Direct app</a>.</p></div>
+    <div class="notice ok" id="ok-note" hidden role="status"><strong id="ok-title">Thank you — we've got your order request.</strong><p class="ok-follow">Your order number is <strong id="ok-order-num"></strong>. <span id="ok-total-line"></span></p><p class="ok-follow" id="ok-pay-line">Sydney will confirm your order and email you the payment link with your total.</p><p class="ok-follow" id="ok-pay-wrap" hidden><a class="btn" id="ok-pay-btn" href="#" rel="noopener">Pay with Square</a></p><p class="ok-follow small" id="ok-email-line" hidden>We've also emailed you the total and this payment link.</p><p class="ok-follow">You can check its status later in the <a href="https://www.sydneyonthefarm.ca/app/" rel="noopener">Sydney on the Farm Direct app</a>.</p></div>
     <div class="notice" id="fail-note" hidden role="alert"><strong>Sorry, that didn't go through.</strong> <span id="fail-msg"></span><span id="fail-fallback">Please try again in a moment, or contact us directly: <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a>. Your items are still here, so you can try again.</span></div>
 
     <form id="order-form" hidden novalidate>
       <div class="form-card">
         <h2>1. What would you like?</h2>
         <p class="hint" style="margin:-6px 0 8px">Set a quantity for each item you want. Items you added on the Products page are filled in for you. Seasonal items may not always be available.</p>
+        <p class="hint" id="custom-hint">Orders up to 3 dozen are confirmed right away. Orders over 3 dozen are custom orders: Sydney reviews every one and emails you the payment link once she approves it (about 2 weeks' notice).</p>
         <ul class="order-lines" id="order-lines"><li class="loading-note">Loading products…</li></ul>
         <p class="err" id="items-err" role="alert"></p>
+        <div class="notice custom-note" id="custom-note" hidden role="status"><strong>This is now a Custom Order.</strong> <span id="custom-note-text">Sydney reviews every custom order. She will email you the payment link once she approves it, so nothing is confirmed or charged yet. Please choose a date at least 14 days away.</span></div>
         <div class="order-totals" id="order-totals" hidden>
           <p>Subtotal: <span id="subtotal-amt"></span></p>
           <p id="delivery-fee-line" hidden>Delivery: <span id="delivery-fee-amt"></span></p>
@@ -79,7 +81,7 @@
         <div class="field">
           <label for="pickup_date">Pickup / delivery date</label>
           <input type="date" id="pickup_date" name="pickup_date" required aria-describedby="pickup_date-hint pickup_date-err">
-          <p class="hint" id="pickup_date-hint">Pickup and delivery are on <span id="pickup-day-name">Thursday</span>s. Earliest: <span id="earliest-date"></span>.</p>
+          <p class="hint" id="pickup_date-hint">Pickup and delivery are on <span id="pickup-day-name">Thursday</span>s. Earliest: <span id="earliest-date"></span>.<span id="custom-date-hint" hidden> Custom orders need about <span id="custom-days">14</span> days' notice.</span></p>
           <p class="err" id="pickup_date-err" role="alert"></p>
         </div>
         <fieldset class="field method-field">
@@ -121,7 +123,7 @@
         <div class="field">
           <label for="email">Email</label>
           <input type="email" id="email" name="email" autocomplete="email" required aria-describedby="email-hint email-err">
-          <p class="hint" id="email-hint">We'll email you when Sydney accepts your order, and again when it's ready.</p>
+          <p class="hint" id="email-hint">We'll email your confirmation and payment link (for a custom order, when Sydney approves it), and again when it's ready.</p>
           <p class="err" id="email-err" role="alert"></p>
         </div>
         <div class="field">
@@ -139,8 +141,8 @@
         </div>
         <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="form-actions">
-          <button type="submit" class="btn" id="submit-btn">Send my order request</button>
-          <span class="small muted">No payment is taken on this page. After Sydney confirms your order, she'll email you a Square payment link with your total.</span>
+          <button type="submit" class="btn" id="submit-btn">Place my order</button>
+          <span class="small muted" id="submit-hint">No payment is taken on this page. Once your order is placed it is confirmed right away, and you'll get a Square payment link with your total on the next screen and by email.</span>
         </div>
       </div>
     </form>

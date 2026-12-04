@@ -50,11 +50,16 @@
   <p class="script">from our kitchen to yours</p>
   <h1>Products</h1>
   <div class="orn" aria-hidden="true"><svg><use href="#orn"/></svg></div>
-  <p class="lead">Everything we make, all in small batches. Regular cookies are $15 per ½ dozen or $28 per dozen. Send an order request on the <a href="order.html">Order page</a>. Orders open Friday and close at the end of the day Tuesday.</p>
+  <p class="lead">Everything we make, all in small batches. Regular cookies are $15 per ½ dozen or $28 per dozen. Order on the <a href="order.html">Order page</a>: up to 3 dozen is confirmed right away, and more than 3 dozen is a custom order Sydney reviews first. Orders open Friday and close at the end of the day Tuesday.</p>
 </section>
 <section class="section" style="padding-top:20px">
   <div class="wrap">
+    <div class="filters filters-avail" id="avail-filters" role="group" aria-label="Show items that are available now or coming soon">
+      <button type="button" class="chip" data-avail="now" aria-pressed="true">Available now</button>
+      <button type="button" class="chip" data-avail="soon" aria-pressed="false">Coming soon</button>
+    </div>
     <div class="filters" id="filters" role="group" aria-label="Filter products by category"></div>
+    <p class="small muted center" id="menu-count" role="status" aria-live="polite"></p>
     <div class="cards" id="product-grid" aria-live="polite"><p class="loading-note">Loading products…</p></div>
     <noscript><p class="notice">The product list needs JavaScript. You can still email <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> to tell us what you'd like.</p></noscript>
     <p class="notice" data-soon-only role="status" style="margin-top:36px"><strong>Online ordering coming soon.</strong> To request cookies in the meantime, email <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> or message us on Instagram or Facebook.</p>

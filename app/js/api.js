@@ -6,7 +6,7 @@
  */
 import { CONFIG } from './config.js';
 
-export const STATUSES = ['Pending review', 'Accepted / in progress', 'Declined', 'Complete'];
+export const STATUSES = ['Pending review', 'Custom - pending review', 'Accepted / in progress', 'Declined', 'Complete'];
 
 function demoQuery() {
   try { return new URLSearchParams(location.search).get('demo') === '1'; } catch { return false; }
@@ -37,7 +37,8 @@ export async function createOrder(payload) {
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const data = await res.json().catch(() => ({}));
   if (data.ok === false) throw new Error(data.message || data.error || 'Order was not accepted');
-  return { ok: true, order_id: data.order_id || payload.order_id, status: data.status || 'Pending review', total: data.total, total_text: data.total_text, delivery_fee: data.delivery_fee, delivery_pending: data.delivery_pending };
+  return { ok: true, order_id: data.order_id || payload.order_id, status: data.status || 'Pending review', total: data.total, total_text: data.total_text, delivery_fee: data.delivery_fee, delivery_pending: data.delivery_pending,
+    order_type: data.order_type || 'regular', confirmed: data.confirmed === true, payment_link: data.payment_link || '', payment_instructions: data.payment_instructions || '' };
 }
 
 /* Menu. With an ENDPOINT, the live menu comes from Sydney's Google Sheet (?action=products), so prices, photos and
