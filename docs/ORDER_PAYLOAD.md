@@ -84,7 +84,7 @@ Headers: `Content-Type: text/plain;charset=utf-8`. The body is the JSON document
 
 Field notes
 - `order_id`: `SOF-YYMMDD-XXXX`, generated client-side (same format as the app). `YYMMDD` is the customer's local date when submitting; `XXXX` is four random characters from `ABCDEFGHJKMNPQRSTUVWXYZ23456789` (no 0/O/1/I/L). Collisions are unlikely but possible, so the backend should treat `order_id` as the idempotency key (ignore or flag duplicates).
-- `source`: `"sydneyonthefarm.ca"` for the website; the app should send e.g. `"app.sydneyonthefarm.ca"`.
+- `source`: `"sydneyonthefarm.ca"` for the website; the app should send e.g. `"www.sydneyonthefarm.ca/app"`.
 - `submitted_at`: ISO 8601, UTC (client clock). The backend should add its own received-at time and an order id.
 - `customer.email`: required (status emails go here). Strings are trimmed; empty becomes `null`.
 - `customer.phone`: optional. Strings are trimmed; empty becomes `null`.
