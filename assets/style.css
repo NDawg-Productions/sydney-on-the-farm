@@ -242,3 +242,18 @@ input:focus,select:focus,textarea:focus{outline:3px solid var(--olive);outline-o
 .notice.custom-note{background:#F8E7D3;border-color:#D9A06B;margin:14px 0 0}
 .notice.custom-note strong{color:#7A2E12}
 #ok-pay-btn{display:inline-block;text-decoration:none}
+
+/* 1.1: week picker, announcement banner, limited-time specials */
+[hidden]{display:none!important}
+.week-picker{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:6px 0 4px}
+.week-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;font:inherit;font-size:.95rem;line-height:1.3;padding:10px 14px;border-radius:14px;border:2px solid var(--nude);background:#FFFDF9;color:var(--ink);cursor:pointer;min-height:56px}
+.week-chip b{font-family:'Fraunces',serif;font-weight:600;font-size:1.05rem;color:var(--red-text)}
+.week-chip span{font-size:.82rem;color:var(--ink-soft)}
+.week-chip:hover:not(:disabled){border-color:var(--rose)}
+.week-chip.is-on{border-color:var(--red);background:var(--blush);box-shadow:0 0 0 2px var(--red) inset}
+.week-chip:disabled{cursor:not-allowed;background:#F4EFE8;border-style:dashed;opacity:.85}
+.week-chip:disabled b{color:var(--ink-soft)}
+.week-chip.is-paused span{color:var(--olive-text)}
+.announce{background:var(--olive-text);color:var(--cream);text-align:center;font-weight:700;font-size:.95rem;padding:10px 16px;line-height:1.45}
+.badge-special{background:var(--red);color:var(--cream)}
+.special-when{font-size:.9rem;font-weight:700;color:var(--olive-text);margin:.2em 0 .4em}

@@ -80,6 +80,8 @@
         <h2>2. Pickup or delivery</h2>
         <div class="field">
           <label for="pickup_date">Pickup / delivery date</label>
+          <div class="week-picker" id="week-picker" role="radiogroup" aria-label="Choose your pickup week" hidden></div>
+          <p class="hint" id="week-hint" hidden></p>
           <input type="date" id="pickup_date" name="pickup_date" required aria-describedby="pickup_date-hint pickup_date-err">
           <p class="hint" id="pickup_date-hint">Pickup and delivery are on <span id="pickup-day-name">Thursday</span>s. Earliest: <span id="earliest-date"></span>.<span id="custom-date-hint" hidden> Custom orders need about <span id="custom-days">14</span> days' notice.</span></p>
           <p class="err" id="pickup_date-err" role="alert"></p>
@@ -102,7 +104,7 @@
           <p class="err" id="delivery_area-err" role="alert"></p>
         </fieldset>
         <div class="field" id="delivery-note" hidden>
-          <p class="hint" id="method-hint"><strong>Delivery is for regular customers only</strong>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is $10, free on orders over $50. Delivery pricing otherwise depends on distance. Sydney will confirm delivery with you.</p>
+          <p class="hint" id="method-hint"><strong>Delivery is for regular customers only</strong>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is <span data-town-fee>$10, free on orders over $50</span>. Delivery pricing otherwise depends on distance. Sydney will confirm delivery with you.</p>
         </div>
       </div>
 

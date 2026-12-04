@@ -3,11 +3,13 @@ import { CONFIG } from './config.js';
 import * as api from './api.js';
 import * as O from './ops.js';
 import { icon } from './icons.js';
+import * as P from './platform.js';
 const { esc, money, money0, dz, fmtDay } = O;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const S = { snap: null, week: null, view: 'today', arg: '', filters: { week: 'current', q: '', status: 'all', method: 'all', spot: 'all' }, includeReview: false, loading: false, lastError: '' };
-const NAV = [['today', 'Today'], ['orders', 'Orders'], ['bake', 'Bake list'], ['lists', 'Checklist'], ['run', 'Pickup & delivery'], ['customers', 'Customers'], ['sales', 'Sales'], ['menu', 'Menu & settings']];
-const TABS = [['today', 'Today'], ['orders', 'Orders'], ['bake', 'Bake'], ['lists', 'Checklist'], ['more', 'More']];
+const NAV = [['today', 'Today'], ['orders', 'Orders'], ['bake', 'Bake list'], ['batches', 'Batches'], ['lists', 'Checklist'], ['run', 'Pickup & delivery'], ['weeks', 'Weeks'], ['products', 'Products'], ['recipes', 'Recipes'], ['customers', 'Customers'], ['sales', 'Sales'], ['menu', 'Settings']];
+const TABS = [['today', 'Today'], ['orders', 'Orders'], ['bake', 'Bake'], ['batches', 'Batches'], ['more', 'More']];
+const MORE_VIEWS = ['lists', 'run', 'weeks', 'products', 'recipes', 'customers', 'sales', 'menu'];
 const wide = () => window.matchMedia('(min-width: 768px)').matches;
 
 /* ---------- boot ---------- */
@@ -76,13 +78,13 @@ const go = h => { location.hash = h; };
 function render() {
   if (!S.snap) return;
   parseHash();
-  const navView = S.view === 'add' ? 'orders' : (['run', 'customers', 'sales', 'menu'].includes(S.view) && !wide() ? 'more' : S.view);
+  const navView = S.view === 'add' ? 'orders' : (MORE_VIEWS.includes(S.view) && !wide() ? 'more' : S.view);
   $('#rail').innerHTML = `<div class="rail-brand"><img src="icons/badge.svg" alt="" width="44" height="44"><div><b>Sydney’s Kitchen</b><span>Sydney on the Farm</span></div></div>
     <nav aria-label="Sections">${NAV.map(([v, t]) => `<a href="#/${v}" class="${S.view === v || (v === 'orders' && S.view === 'add') ? 'on' : ''}" ${S.view === v ? 'aria-current="page"' : ''}>${icon(v)}<span>${t}</span>${v === 'orders' ? badge(reviewCount()) : ''}</a>`).join('')}</nav>
     <a href="#/add" class="btn primary rail-add">${icon('plus')}<span>Phone order</span></a>`;
   $('#tabs').innerHTML = TABS.map(([v, t]) => `<a href="#/${v}" class="${navView === v ? 'on' : ''}" ${navView === v ? 'aria-current="page"' : ''}>${icon(v)}<span>${t}</span>${v === 'orders' ? badge(reviewCount()) : ''}</a>`).join('');
   renderBanner();
-  const views = { today: vToday, orders: vOrders, bake: vBake, lists: vLists, run: vRun, customers: vCustomers, sales: vSales, menu: vMenu, more: vMore, add: vAdd };
+  const views = { today: vToday, orders: vOrders, bake: vBake, lists: vLists, run: vRun, customers: vCustomers, sales: vSales, menu: vMenu, more: vMore, add: vAdd, weeks: P.vWeeks, products: P.vProducts, recipes: P.vRecipes, batches: P.vBatches };
   $('#view').innerHTML = (views[S.view] || vToday)();
   document.title = (NAV.find(n => n[0] === S.view) || ['', 'Sydney’s Kitchen'])[1] + ' · Sydney’s Kitchen';
   $('#app').dataset.view = S.view;
@@ -292,7 +294,7 @@ function vMenu() {
   const st = S.snap.settings || {}, prods = (S.snap.products || []).filter(p => p.availability !== 'hidden' || p.cookie);
   const avail = [['available', 'Available'], ['seasonal', 'Seasonal'], ['coming-soon', 'Coming soon'], ['hidden', 'Hidden']];
   const devs = S.devices;
-  return header('Menu & settings', '', { back: wide() ? '' : '#/more' }) + `
+  return header('Settings', '', { back: wide() ? '' : '#/more' }) + `
   <section class="card"><h2>Ordering</h2><form data-form="settings" class="stack">
     <label class="toggle big"><input type="checkbox" name="ORDERS_PAUSED" ${st.ORDERS_PAUSED === true ? 'checked' : ''}><span></span> Pause ordering <small class="muted">(closes the website and app until you switch it back)</small></label>
     <div class="row2"><label class="field"><span>Weekly quota (dozen)</span><input name="WEEKLY_QUOTA_DOZENS" type="number" inputmode="decimal" min="0" max="500" step="0.5" value="${esc(st.WEEKLY_QUOTA_DOZENS)}"></label>
@@ -301,8 +303,16 @@ function vMenu() {
     <fieldset class="spots"><legend>Pickup spots</legend>${(S.snap.pickup_spots || []).map((s, i) => spotRow(s, i)).join('')}<div id="newspots"></div><button type="button" class="linkbtn" data-act="add-spot">+ Add a pickup spot</button></fieldset>
     <label class="field"><span>Pickup note on the order form</span><input name="PICKUP_NOTE" maxlength="200" value="${esc(st.PICKUP_NOTE)}"></label>
     <label class="field"><span>Note above “What’s baking this week” (optional)</span><input name="THIS_WEEK_NOTE" maxlength="200" value="${esc(st.THIS_WEEK_NOTE)}"></label>
+    <label class="field"><span>Banner on the website and app (optional)</span><input name="ANNOUNCEMENT" maxlength="300" value="${esc(st.ANNOUNCEMENT || '')}" placeholder="Away Dec 21 to 27, back for New Year!"></label>
+    <div class="row2"><label class="field"><span>Weeks customers can book ahead</span><input name="ADVANCE_WEEKS" type="number" min="1" max="12" step="1" value="${esc(st.ADVANCE_WEEKS || 1)}"></label>
+    <label class="field"><span>Orders close (day)</span><select name="ORDER_CLOSE_DAY">${['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(d => `<option ${st.ORDER_CLOSE_DAY === d ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+    <label class="field"><span>at (24 h)</span><input name="ORDER_CLOSE_TIME" maxlength="5" value="${esc(st.ORDER_CLOSE_TIME || '23:59')}" pattern="[0-2]?[0-9]:[0-5][0-9]"></label></div>
+    <div class="row2"><label class="field"><span>Delivery fee, Devon / Spruce Grove ($)</span><input name="DELIVERY_FEE_DEVON_SPRUCE" inputmode="decimal" value="${esc(st.DELIVERY_FEE_DEVON_SPRUCE)}"></label>
+    <label class="field"><span>Free delivery over ($)</span><input name="FREE_DELIVERY_OVER" inputmode="decimal" value="${esc(st.FREE_DELIVERY_OVER)}"></label>
+    <label class="field"><span>Batches: extra %</span><input name="BATCH_EXTRA_PERCENT" type="number" min="0" max="100" value="${esc(st.BATCH_EXTRA_PERCENT || 0)}"></label></div>
     <button class="btn primary" type="submit">Save ordering settings</button></form></section>
-  <section class="card"><h2>Menu</h2><p class="small muted">Prices are only what you type here. Leave a price blank and customers see “Pricing coming soon”.</p>
+  <section class="card"><h2>Products, photos &amp; specials</h2><p class="small muted">Add new products, change descriptions, upload photos and set up limited-time specials.</p><a class="btn" href="#/products">Open Products</a> <a class="btn" href="#/weeks">Weeks: pause or change stock</a></section>
+  <section class="card"><h2>Quick prices</h2><p class="small muted">Prices are only what you type here. Leave a price blank and customers see “Pricing coming soon”.</p>
     <ul class="prods">${prods.map(p => `<li><form data-form="product" data-id="${esc(p.id)}" class="prod">
       <div class="pname"><b>${esc(p.name)}</b><small class="muted">${p.orderable ? 'Customers can order' : 'Not orderable now'}</small></div>
       <label class="field"><span>Shows as</span><select name="availability">${avail.map(([v, t]) => `<option value="${v}" ${p.availability === v ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
@@ -320,7 +330,7 @@ const spotRow = (s, i) => `<div class="spot" data-spot><input type="hidden" name
 
 /* ---------- More (phone) ---------- */
 function vMore() {
-  return header('More') + `<nav class="morelist" aria-label="More">${[['run', 'Pickup & delivery run sheet'], ['customers', 'Customers'], ['sales', 'Sales by week'], ['menu', 'Menu & settings'], ['add', 'Add a phone order']].map(([v, t]) => `<a href="#/${v}" class="row">${icon(v === 'add' ? 'plus' : v)}<span><b>${t}</b></span>${icon('next')}</a>`).join('')}</nav>
+  return header('More') + `<nav class="morelist" aria-label="More">${[['lists', 'Checklist'], ['run', 'Pickup & delivery run sheet'], ['weeks', 'Weeks: book ahead, pause, stock'], ['products', 'Products, photos & specials'], ['recipes', 'Recipes'], ['customers', 'Customers'], ['sales', 'Sales by week'], ['menu', 'Settings'], ['add', 'Add a phone order']].map(([v, t]) => `<a href="#/${v}" class="row">${icon(v === 'add' ? 'plus' : v)}<span><b>${t}</b></span>${icon('next')}</a>`).join('')}</nav>
   <p class="small muted center">Signed in as ${esc((api.auth.device() || {}).name || 'this device')}. <button class="linkbtn" data-act="signout">Sign out this device</button></p>`;
 }
 
@@ -436,6 +446,7 @@ document.addEventListener('submit', async e => {
   const btn = f.querySelector('[type=submit]'); if (btn) btn.disabled = true;
   try {
     if (f.id === 'sheet-form') { if (S.sheetSubmit) await S.sheetSubmit(f.elements); return; }
+    if (f.dataset.pform) return;            // platform.js handles these
     const kind = f.dataset.form;
     if (kind === 'pair') {
       const err = $('#pair-err'); err.textContent = '';
@@ -452,7 +463,8 @@ document.addEventListener('submit', async e => {
     }
     if (kind === 'settings') {
       const spots = [...f.querySelectorAll('[data-spot]')].map(r => ({ id: r.querySelector('[name=spot_id]').value, label: r.querySelector('[name=spot_label]').value, times: r.querySelector('[name=spot_times]').value }));
-      return await run(() => api.call('updateSettings', { ORDERS_PAUSED: f.ORDERS_PAUSED.checked, WEEKLY_QUOTA_DOZENS: Number(f.WEEKLY_QUOTA_DOZENS.value), PICKUP_DAY: f.PICKUP_DAY.value, SQUARE_PAYMENT_LINK: f.SQUARE_PAYMENT_LINK.value.trim(), PICKUP_NOTE: f.PICKUP_NOTE.value, THIS_WEEK_NOTE: f.THIS_WEEK_NOTE.value, PICKUP_SPOTS: spots }), 'Settings saved.');
+      const extra = {}; ['ANNOUNCEMENT', 'ADVANCE_WEEKS', 'ORDER_CLOSE_DAY', 'ORDER_CLOSE_TIME', 'DELIVERY_FEE_DEVON_SPRUCE', 'FREE_DELIVERY_OVER', 'BATCH_EXTRA_PERCENT'].forEach(k => { if (f[k]) extra[k] = f[k].value.trim(); });
+      return await run(() => api.call('updateSettings', Object.assign({ ORDERS_PAUSED: f.ORDERS_PAUSED.checked, WEEKLY_QUOTA_DOZENS: Number(f.WEEKLY_QUOTA_DOZENS.value), PICKUP_DAY: f.PICKUP_DAY.value, SQUARE_PAYMENT_LINK: f.SQUARE_PAYMENT_LINK.value.trim(), PICKUP_NOTE: f.PICKUP_NOTE.value, THIS_WEEK_NOTE: f.THIS_WEEK_NOTE.value, PICKUP_SPOTS: spots }, extra)), 'Settings saved.');
     }
     if (kind === 'add') {
       const items = [...f.querySelectorAll('input[name^="q:"]')].filter(i => +i.value > 0).map(i => { const [, pid, opt] = i.name.split(':'); return { product_id: pid, option_id: opt, quantity: +i.value }; });
@@ -467,4 +479,5 @@ document.addEventListener('submit', async e => {
 new MutationObserver(() => $$('[data-w]').forEach(s => { s.style.width = s.dataset.w + '%'; })).observe(document.body, { childList: true, subtree: true });
 
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') { navigator.serviceWorker && navigator.serviceWorker.register('sw.js').catch(() => {}); }
+P.init({ S, api, O, icon, header, weekBar, run, toast, openSheet, closeSheet, render, go, wide });
 boot();

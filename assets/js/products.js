@@ -25,12 +25,14 @@
     var allergens = p.allergens && p.allergens.length
       ? '<p class="allergens"><strong>Allergens:</strong> ' + p.allergens.map(S.esc).join(', ') + '</p>'
       : (orderable ? '<p class="allergens"><strong>Allergens:</strong> Made in a kitchen that handles wheat, milk, eggs, nuts and soy. Ingredient list on request · <a href="disclaimer.html">kitchen notes</a></p>' : '');
-    var note = p.note ? '<p class="small">' + (/^\[/.test(p.note) ? '<span class="ph">' + S.esc(p.note) + '</span>' : S.esc(p.note)) + '</p>' : '';
+    var sp = S.specialText(p, data && data.ordering);
+    var note = sp ? '<p class="special-when">' + S.esc(sp) + '</p>' : '';
+    note += p.note ? '<p class="small">' + (/^\[/.test(p.note) ? '<span class="ph">' + S.esc(p.note) + '</span>' : S.esc(p.note)) + '</p>' : '';
     var action = canOrder
       ? '<div class="card-actions">' + opts + '<p style="margin:10px 0 0"><button type="button" class="btn btn-small" data-add="' + S.esc(p.slug) + '">' + 'Add to order request' + '</button></p><p class="added" role="status" aria-live="polite"></p></div>'
       : (orderable ? (opts ? '<div class="card-actions">' + opts + '</div>' : '') : '<div class="card-actions"><p class="small muted">' + (p.availability === 'seasonal' ? 'Not in season right now. Check back soon.' : 'Not available to order yet. Check back soon.') + '</p></div>');
     return '<article class="card" data-cat="' + S.esc(p.category) + '">' + media +
-      '<div class="card-body"><div class="card-meta"><span class="badge ' + (S.availClass[p.availability] || '') + '">' + S.esc(S.availText(p)) + '</span></div>' +
+      '<div class="card-body"><div class="card-meta"><span class="badge ' + (S.availClass[p.availability] || '') + '">' + S.esc(S.availText(p)) + '</span>' + (p.badge ? ' <span class="badge badge-special">' + S.esc(p.badge) + '</span>' : '') + '</div>' +
       '<h3 style="font-size:1.25rem;color:var(--red-text)">' + S.esc(p.name) + '</h3><p>' + S.esc(p.description) + '</p>' + price + allergens + note + action + '</div></article>';
   }
 
@@ -78,7 +80,7 @@
   });
 
   S.loadProducts().then(function (d) {
-    data = d; buildFilters();
+    data = d; S.showAnnouncement(d); buildFilters();
     var h = location.hash.replace('#', '');
     if (h === 'coming-soon') avail = 'soon';
     else if (h && d.categories.some(function (c) { return c.id === h; })) { current = h; if (!d.products.some(function (p) { return p.category === h && S.isOrderable(p); })) avail = 'soon'; }

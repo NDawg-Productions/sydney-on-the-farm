@@ -35,7 +35,7 @@
     }).catch(function () {
       try { var c = JSON.parse(localStorage.getItem(MENU_KEY)); if (good(c)) return c; } catch (e) {}
       return bundled();
-    }).then(function (d) { if (timer) clearTimeout(timer); return d; });
+    }).then(function (d) { if (timer) clearTimeout(timer); if (d && d.ordering && d.ordering.delivery) S.liveDelivery = d.ordering.delivery; S.applyFees(); return d; });
   };
 
   /* A picture from Sydney's Google Drive photo folder that fails to load: try the second address once, then show the badge. */
@@ -83,11 +83,22 @@
     if (!packs) return S.priceText(p && p.price);
     return S.priceText(packs.half) + ' per ½ dozen · ' + S.priceText(packs.dozen) + ' per dozen';
   };
+  /* Delivery fee and free-delivery amount: live from Sydney's Settings (ordering.delivery) when the menu has them, else config.js, else $10 / $50. */
+  function feeTown() { var f = S.liveDelivery && S.liveDelivery.fee_town != null ? Number(S.liveDelivery.fee_town) : Number(CFG.DELIVERY_FEE_TOWN); return f >= 0 ? f : 10; }
+  function freeOver() { var f = S.liveDelivery && S.liveDelivery.free_over != null ? Number(S.liveDelivery.free_over) : Number(CFG.FREE_DELIVERY_OVER); return f >= 0 ? f : 50; }
+  function money(n) { return '$' + (Math.round(n) === n ? String(n) : n.toFixed(2)); }
+  /* Text like "$10, free on orders over $50" in the page (<span data-town-fee>) follows the live numbers too. */
+  S.townFeeText = function () { return money(feeTown()) + ', free on orders over ' + money(freeOver()); };
+  S.applyFees = function () { Array.prototype.forEach.call(document.querySelectorAll('[data-town-fee]'), function (el) { el.textContent = S.townFeeText(); }); };
   S.deliveryAreas = function () {
-    return CFG.DELIVERY_AREAS || [
+    var town = money(feeTown()) + ', free on orders over ' + money(freeOver());
+    if (CFG.DELIVERY_AREAS) return CFG.DELIVERY_AREAS.map(function (a) {          /* town fees follow Sydney's Settings */
+      return (a.id === 'devon' || a.id === 'spruce-grove') ? { id: a.id, label: String(a.label).split(' (')[0] + ' (' + town + ')' } : a;
+    });
+    return [
       { id: 'graminia', label: 'Graminia (free)' },
-      { id: 'devon', label: 'Devon ($10, free on orders over $50)' },
-      { id: 'spruce-grove', label: 'Spruce Grove ($10, free on orders over $50)' },
+      { id: 'devon', label: 'Devon (' + town + ')' },
+      { id: 'spruce-grove', label: 'Spruce Grove (' + town + ')' },
       { id: 'other', label: 'Somewhere else (Sydney will confirm the fee)' }
     ];
   };
@@ -96,8 +107,7 @@
     if (areaId === 'graminia') return 0;
     if (areaId === 'other' || !areaId) return null;
     if (areaId !== 'devon' && areaId !== 'spruce-grove') return null;
-    var fee = Number(CFG.DELIVERY_FEE_TOWN); if (!(fee >= 0)) fee = 10;
-    var thresh = Number(CFG.FREE_DELIVERY_OVER); if (!(thresh >= 0)) thresh = 50;
+    var fee = feeTown(), thresh = freeOver();
     if (subtotal != null && subtotal >= thresh) return 0;
     return fee;
   };
@@ -130,6 +140,23 @@
 
   /* Orderable = Available, or Seasonal and switched on ("in_season" from the Sheet; a menu without the flag counts as on). */
   S.isOrderable = function (p) { return !!p && (p.availability === 'available' || (p.availability === 'seasonal' && p.in_season !== false)); };
+  /* Announcement banner set by Sydney in the app (Settings > Banner). Shown once at the top of the page. */
+  S.showAnnouncement = function (d) {
+    var text = d && (d.announcement || (d.ordering && d.ordering.announcement));
+    var main = document.getElementById('main'); if (!text || !main || document.getElementById('announce')) return;
+    var el = document.createElement('div'); el.id = 'announce'; el.className = 'announce'; el.setAttribute('role', 'status');
+    el.innerHTML = '<span aria-hidden="true">\u2605</span> ' + S.esc(text);
+    main.insertBefore(el, main.firstChild);
+  };
+  /* Limited-time specials: "Pickup Thu Dec 17 or Thu Dec 24", or "Coming Thu Dec 17" before their first week. */
+  S.specialText = function (p, ordering) {
+    if (!p || !(p.special || p.available_from || p.available_until)) return '';
+    var ws = (ordering && ordering.weeks) || [], lab = function (ymd) { var w = ws.filter(function (x) { return x.pickup_date === ymd; })[0]; return w ? w.label : S.niceDay(ymd); };
+    if (Array.isArray(p.orderable_weeks) && p.orderable_weeks.length) return 'Limited time · pickup ' + p.orderable_weeks.map(lab).join(' or ');
+    if (p.availability === 'coming-soon' && p.available_from) return 'Limited time · coming ' + S.niceDay(p.available_from);
+    return '';
+  };
+  S.niceDay = function (ymd) { var q = String(ymd || '').split('-'); if (q.length !== 3) return ymd || ''; return new Date(+q[0], +q[1] - 1, +q[2]).toLocaleDateString('en-CA', { weekday: 'short', month: 'short', day: 'numeric' }); };
   S.availLabel = { 'available': 'Available now', 'seasonal': 'Seasonal', 'coming-soon': 'Coming soon' };
   S.availText = function (p) {
     if (p.availability === 'seasonal' && !S.isOrderable(p)) return 'Seasonal · not available right now';
@@ -208,6 +235,11 @@
   };
 
   /* Hide leftover "coming soon" notes on pages that still keep them as a fallback when the endpoint is empty. */
+  /* Pages that don't load the menu themselves (home page) still show Sydney's banner. */
+  document.addEventListener('DOMContentLoaded', function () {
+    var m = document.getElementById('main');
+    if (m && m.hasAttribute('data-announce') && CFG.ORDER_ENDPOINT) S.loadProducts().then(S.showAnnouncement).catch(function () {});
+  });
   if (CFG.ORDER_ENDPOINT) {
     document.querySelectorAll('[data-soon-only]').forEach(function (el) { el.hidden = true; });
     document.querySelectorAll('[data-live-only]').forEach(function (el) { el.hidden = false; });

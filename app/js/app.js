@@ -55,11 +55,38 @@ const orderingClosedFor = cart => {
   const o = DATA?.ordering; if (!o || o.open !== false) return false;
   return !(cartIsCustom(cart) && customCfg().anytime && !o.paused);
 };
+/* Weeks (backend 1.1+): ordering.weeks lists the weeks customers can book (up to ADVANCE_WEEKS ahead), each open, paused or full.
+   The chosen week is kept on this device; without weeks (older backend) everything works on this week's numbers as before.
+   Custom orders always use a date instead. */
+const liveWeeks = () => { const w = DATA?.ordering?.weeks; return Array.isArray(w) && w.length ? w : null; };
+const openWeeks = () => (liveWeeks() || []).filter(w => w.status === 'open');
+const chosenWeek = () => { const ws = liveWeeks(); if (!ws) return null; const pick = store.getPref('week', ''); return ws.find(w => w.pickup_date === pick && w.status === 'open') || openWeeks()[0] || null; };
+const weeksMode = cart => !!liveWeeks() && !cartIsCustom(cart);
+const weekRemaining = () => {
+  const o = DATA?.ordering; if (!o || o.unlimited) return null;
+  if (liveWeeks()) { const w = chosenWeek(); return w ? (w.remaining_dozens ?? null) : 0; }
+  return o.remaining_dozens ?? null;
+};
+const weekWord = () => { const w = liveWeeks() && chosenWeek(); return w ? 'for ' + w.label : 'this week'; };
+const notInWeek = cart => { if (!weeksMode(cart)) return []; const w = chosenWeek(); return cart.map(l => BY[l.product_id]).filter(p => p && Array.isArray(p.orderable_weeks) && !(w && p.orderable_weeks.includes(w.pickup_date))); };
+const weekPicker = () => { const ws = liveWeeks(), on = chosenWeek(); if (!ws) return '';
+  return `<div class="week-picker" role="radiogroup" aria-label="Choose your pickup week">${ws.map(w => { const sel = on && w.pickup_date === on.pickup_date;
+    const sub = w.status === 'paused' ? 'Not baking' + (w.note ? ': ' + w.note : '') : (w.status === 'full' ? 'Fully booked' : (w.remaining_dozens == null ? 'Open' : roundQty(w.remaining_dozens) + ' dozen left'));
+    return `<button type="button" class="week-chip is-${esc(w.status)}${sel ? ' is-on' : ''}" data-week="${esc(w.pickup_date)}" role="radio" aria-checked="${!!sel}"${w.status !== 'open' ? ' disabled aria-disabled="true"' : ''}><b>${esc(w.label)}</b><span>${esc(sub)}</span></button>`; }).join('')}</div>`; };
+const specialText = p => {
+  if (!p || !(p.special || p.available_from || p.available_until)) return '';
+  const lab = d => (liveWeeks() || []).find(w => w.pickup_date === d)?.label || niceDate(d);
+  if (Array.isArray(p.orderable_weeks) && p.orderable_weeks.length) return 'Limited time · pickup ' + p.orderable_weeks.map(lab).join(' or ');
+  if (p.availability === 'coming-soon' && p.available_from) return 'Limited time · coming ' + niceDate(p.available_from);
+  return '';
+};
 /* a message when this cart can't be sent as it is (too big for this week's dozens, or past the custom-order maximum) */
 const cartBlock = cart => {
   const c = customCfg(), o = DATA?.ordering, dz = cartDozens(cart);
   if (c && dz > c.threshold_dozens + 1e-9) return c.max_dozens > 0 && dz > c.max_dozens + 1e-9 ? `Custom orders in the app go up to ${dozensText(c.max_dozens)}. Please reduce your order, or email ${CONFIG.CONTACT_EMAIL} about a larger one.` : '';
-  if (o && !o.unlimited && o.remaining_dozens != null && o.open !== false && dz > o.remaining_dozens + 1e-9) return o.remaining_dozens > 0 ? `Only ${dozensText(o.remaining_dozens)} left this week. Please reduce your order.` : 'This week\u2019s dozens are spoken for.';
+  const left = weekRemaining(), wrong = notInWeek(cart);
+  if (wrong.length) return `${wrong.map(p => p.name).join(', ')} ${wrong.length === 1 ? 'isn\u2019t' : 'aren\u2019t'} available ${weekWord()}. Please choose another week or remove ${wrong.length === 1 ? 'it' : 'them'}.`;
+  if (o && left != null && o.open !== false && dz > left + 1e-9) return left > 0 ? `Only ${dozensText(left)} left ${weekWord()}. Please reduce your order${liveWeeks() ? ' or choose another week' : ''}.` : `The dozens ${weekWord()} are spoken for. Please choose another week.`;
   return '';
 };
 const customNotice = (c, cart) => `<div class="notice custom" role="status"><b>${cart ? 'This is a Custom Order.' : 'Custom orders'}</b> Orders over ${dozensText(c.threshold_dozens)} are custom orders. Sydney reviews every one and emails you the payment link once she approves it, so nothing is confirmed or charged yet. Please choose a date at least ${c.min_lead_days} days away (about ${noticeText(c.min_lead_days)}\u2019 notice).${c.anytime ? ' Custom orders can be requested any day.' : ''}</div>`;
@@ -67,8 +94,7 @@ const remainingAfterCart = (exceptIndex = -1) => {
   const o = DATA?.ordering, c = customCfg();
   let base;
   if (c) base = c.max_dozens > 0 ? c.max_dozens : null;      /* custom orders aren't limited by this week's dozens; the app stops at the custom-order maximum */
-  else if (!o || o.unlimited || o.remaining_dozens == null) base = null;
-  else base = o.remaining_dozens;
+  else base = weekRemaining();
   if (base == null) return null;
   let used = 0;
   store.getCart().forEach((l, i) => { if (i === exceptIndex) return; const p = BY[l.product_id]; if (p) used += lineDozens(p, (p.options || []).find(x => x.id === l.option_id), l.quantity); });
@@ -87,8 +113,9 @@ const comingSoonNotice = () => {
 const weekBanner = () => {
   if (isEndpointMissing()) return comingSoonNotice();
   const o = DATA?.ordering; if (!o) return '';
+  const ann = (DATA?.announcement || o.announcement) ? `<p class="announce" role="status"><span aria-hidden="true">\u2605</span> ${esc(DATA.announcement || o.announcement)}</p>` : '';
   const cls = (o.paused || !o.in_window || o.sold_out) ? 'notice' : 'notice olive';
-  return `<section class="${cls}" role="status"><b>${esc(o.message_short)}</b> ${esc(o.message)}</section>`;
+  return ann + `<section class="${cls}" role="status"><b>${esc(o.message_short)}</b> ${esc(o.message)}</section>`;
 };
 
 
@@ -129,10 +156,15 @@ const packPriceText = p => {
   if (!packs) return money(p?.price);
   return `${money(packs.half)} per ½ dozen · ${money(packs.dozen)} per dozen`;
 };
-const deliveryAreas = () => CONFIG.DELIVERY_AREAS || [
+/* Delivery fee and free-delivery amount: live from Sydney's Settings (ordering.delivery), else config.js, else $10 / $50. */
+const feeTown = () => { const f = Number(DATA?.ordering?.delivery?.fee_town ?? CONFIG.DELIVERY_FEE_TOWN); return f >= 0 ? f : 10; };
+const freeOver = () => { const f = Number(DATA?.ordering?.delivery?.free_over ?? CONFIG.FREE_DELIVERY_OVER); return f >= 0 ? f : 50; };
+const dollars = n => '$' + (Math.round(n) === n ? String(n) : n.toFixed(2));
+const townFee = () => `${dollars(feeTown())}, free on orders over ${dollars(freeOver())}`;
+const deliveryAreas = () => CONFIG.DELIVERY_AREAS ? CONFIG.DELIVERY_AREAS.map(a => (a.id === 'devon' || a.id === 'spruce-grove') ? { id: a.id, label: `${String(a.label).split(' (')[0]} (${townFee()})` } : a) : [
   { id: 'graminia', label: 'Graminia (free)' },
-  { id: 'devon', label: 'Devon ($10, free on orders over $50)' },
-  { id: 'spruce-grove', label: 'Spruce Grove ($10, free on orders over $50)' },
+  { id: 'devon', label: `Devon (${townFee()})` },
+  { id: 'spruce-grove', label: `Spruce Grove (${townFee()})` },
   { id: 'other', label: 'Somewhere else (Sydney will confirm the fee)' }
 ];
 const deliveryFee = (method, areaId, subtotal) => {
@@ -140,8 +172,7 @@ const deliveryFee = (method, areaId, subtotal) => {
   if (areaId === 'graminia') return 0;
   if (areaId === 'other' || !areaId) return null;
   if (areaId !== 'devon' && areaId !== 'spruce-grove') return null;
-  const fee = Number(CONFIG.DELIVERY_FEE_TOWN), thresh = Number(CONFIG.FREE_DELIVERY_OVER);
-  const f = fee >= 0 ? fee : 10, cap = thresh >= 0 ? thresh : 50;
+  const f = feeTown(), cap = freeOver();
   if (subtotal != null && subtotal >= cap) return 0;
   return f;
 };
@@ -173,7 +204,7 @@ addEventListener('error', e => {
   const d = document.createElement('div'); d.className = 'nophoto'; d.setAttribute('role', 'img'); d.setAttribute('aria-label', im.dataset.name + ' (photo coming soon)');
   d.innerHTML = `<img src="${BADGE}" alt="" width="80" height="80"><span>photo coming soon</span>`; im.replaceWith(d);
 }, true);
-const tag = p => { const [t, c] = AVAIL[p.availability] || AVAIL.available; return `<span class="tag ${c}">${p.availability === 'seasonal' && !orderable(p) ? 'Seasonal · not on right now' : t}</span>`; };
+const tag = p => { const [t, c] = AVAIL[p.availability] || AVAIL.available; return `<span class="tag ${c}">${p.availability === 'seasonal' && !orderable(p) ? 'Seasonal · not on right now' : t}</span>${p.badge || p.special ? ` <span class="tag special">${esc(p.badge || 'Limited time')}</span>` : ''}`; };
 function priceOf(p) {
   if (p.availability === 'coming-soon') return '<span class="muted">Coming soon</span>';
   if (!orderable(p)) return '<span class="muted">Not on right now</span>';
@@ -323,6 +354,7 @@ function productView(slug) {
         ${usesQtyStep(p) && p.dozens_per_unit === 1 ? '<li><b>Sold in:</b> half-dozen amounts (6, 12, 18 cookies …)</li>' : (p.unit ? `<li><b>Size:</b> ${ph(p.unit)}</li>` : '')}
         ${p.availability === 'coming-soon' ? '' : `<li><b>Contains:</b> ${p.allergens ? ph(p.allergens) : 'Made in a kitchen that handles wheat, milk, eggs, nuts and soy. Ingredient list on request.'}</li>`}
         ${p.note ? `<li>${ph(p.note)}</li>` : ''}
+        ${specialText(p) ? `<li class="special-when"><b>${esc(specialText(p))}</b></li>` : ''}
       </ul>
       ${can && !isEndpointMissing() ? `<form id="add-form" novalidate>
         ${!usesQtyStep(p) && opts.length ? `<fieldset><legend>Size</legend><div class="opts">${opts.map((o, i) => `<label class="opt"><input type="radio" name="opt" value="${esc(o.id)}" ${i ? '' : 'checked'}><span>${esc(o.label)} · ${money(o.price ?? p.price)}</span></label>`).join('')}</div></fieldset>`
@@ -344,6 +376,7 @@ function cartView() {
   return `<div class="narrow"><h1>Cart</h1>
   ${weekBanner()}
   ${isCustom ? customNotice(c, true) : ''}
+  ${weeksMode(cart) && !closed ? `<section class="card weeks-card"><h2 class="h3">Pickup week</h2>${weekPicker()}<p class="small muted">You can order up to ${DATA.ordering.advance_weeks || liveWeeks().length} weeks ahead. Each week closes at the end of ${esc(DATA.ordering.close_day || 'Tuesday')} before pickup.</p></section>` : ''}
   <ul class="lines">${cart.map((l, i) => { const p = BY[l.product_id], o = optLabel(p, l.option_id), lt = lineTotal(p, l.option_id, l.quantity); return `<li class="line">
     <div class="thumb">${photo(p)}</div>
     <div><div class="nm">${esc(p.name)}</div><div class="sub">${o ? esc(o) + ' · ' : ''}${packPrices(p) ? packPriceText(p) : (money(unitPrice(p, l.option_id)) + ' each')}${lt != null ? ' · ' + money(lt) : ''}</div><button class="linkbtn" type="button" data-remove="${i}">Remove<span class="hp"> ${esc(p.name)}</span></button></div>
@@ -389,8 +422,9 @@ function checkoutView() {
       <input id="email" name="email" type="email" autocomplete="email" inputmode="email" required value="${esc(me.email)}" aria-describedby="email-hint email-err"><div class="hint" id="email-hint">${isCustom ? "We'll email you when Sydney approves your custom order, and again when it's ready." : (autoConfirms() ? "We'll email your order confirmation and payment link, and again when it's ready." : "We'll email you when Sydney accepts your order, and again when it's ready.")}</div><div class="err" id="email-err"></div></div>
     <div class="field"><label class="lbl" for="phone">Phone <span class="muted small">(optional)</span></label>
       <input id="phone" name="phone" type="tel" autocomplete="tel" inputmode="tel" value="${esc(me.phone)}"></div>
-    <div class="field"><label class="lbl" for="needed">Pickup / delivery date <span class="req" aria-hidden="true">*</span></label>
-      <input id="needed" name="needed" type="date" required min="${min}" ${pickupDay ? `step="7" value="${min}"` : ''} aria-describedby="needed-hint needed-err"><div class="hint" id="needed-hint">${pickupDay ? `Pickup and delivery are on ${esc(pickupDay)}s. ` : ''}Earliest: ${niceDate(min)}.${isCustom ? ` Custom orders need about ${noticeText(c.min_lead_days)}\u2019 notice.` : ''}</div><div class="err" id="needed-err"></div></div>
+    ${weeksMode(cart) ? `<fieldset class="field"><legend>Pickup / delivery week <span class="req" aria-hidden="true">*</span></legend>${weekPicker()}
+      <input id="needed" name="needed" type="hidden" value="${esc(chosenWeek()?.pickup_date || '')}"><div class="hint" id="needed-hint">Pickup and delivery are on ${esc(pickupDay || 'Thursday')}s. Paused and fully booked weeks can\u2019t be chosen.</div><div class="err" id="needed-err" role="alert"></div></fieldset>` : `<div class="field"><label class="lbl" for="needed">Pickup / delivery date <span class="req" aria-hidden="true">*</span></label>
+      <input id="needed" name="needed" type="date" required min="${min}" ${pickupDay ? `step="7" value="${min}"` : ''} aria-describedby="needed-hint needed-err"><div class="hint" id="needed-hint">${pickupDay ? `Pickup and delivery are on ${esc(pickupDay)}s. ` : ''}Earliest: ${niceDate(min)}.${isCustom ? ` Custom orders need about ${noticeText(c.min_lead_days)}\u2019 notice.` : ''}</div><div class="err" id="needed-err"></div></div>`}
     <fieldset class="field"><legend>Pickup or delivery?</legend>
       <div class="radios opts">${[['pickup', 'Pickup (free)'], ['delivery', 'Delivery']].map(([v, t], i) => `<label class="opt"><input type="radio" name="method" value="${v}" ${i ? '' : 'checked'}><span>${t}</span></label>`).join('')}</div></fieldset>
     <fieldset class="field" id="location-field"><legend>Pickup spot</legend>
@@ -399,7 +433,7 @@ function checkoutView() {
     <fieldset class="field" id="delivery-area-field" hidden><legend>Delivery area</legend>
       <div class="radios opts">${deliveryAreas().map(a => `<label class="opt"><input type="radio" name="delivery_area" value="${esc(a.id)}"><span>${esc(a.label)}</span></label>`).join('')}</div>
       <div class="err" id="delivery_area-err" role="alert"></div></fieldset>
-    <div class="field" id="delivery-note" hidden><div class="hint"><b>Delivery is for regular customers only</b>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is $10, free on orders over $50. Delivery pricing otherwise depends on distance. Sydney will confirm delivery with you.</div></div>
+    <div class="field" id="delivery-note" hidden><div class="hint"><b>Delivery is for regular customers only</b>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is ${townFee()}. Delivery pricing otherwise depends on distance. Sydney will confirm delivery with you.</div></div>
     <div class="field"><label class="lbl" for="allergy">Allergies <span class="muted small">(optional)</span></label>
       <textarea id="allergy" name="allergy" maxlength="500" aria-describedby="allergy-hint"></textarea><div class="hint" id="allergy-hint">Tell us about any allergies. Sydney's kitchen handles wheat, milk, eggs, nuts and soy and can't guarantee items are allergen-free.</div></div>
     <div class="field"><label class="lbl" for="notes">Order notes <span class="muted small">(optional)</span></label>
@@ -524,6 +558,14 @@ function bind(r, a) {
     f.addEventListener('submit', e => { e.preventDefault(); const opt = usesQtyStep(prod) ? null : (f.querySelector('[name=opt]:checked')?.value ?? null); const n = parseFloat(q.value);
       if (!(n > 0)) return; store.addToCart(a, opt, n); toast(`Added ${qtyLabel(n, prod)} of ${prod.name}`); });
   }
+  if (r === 'cart' || r === 'checkout') $$('[data-week]').forEach(b => b.addEventListener('click', () => {
+    if (b.disabled) return; store.setPref('week', b.dataset.week);
+    if (r === 'cart') { route(); $(`[data-week="${b.dataset.week}"]`)?.focus(); return; }
+    const cart = store.getCart().filter(l => BY[l.product_id]);
+    if (cartBlock(cart)) { route(); return; }            /* this week can't take the cart: back to the cart view, which says why */
+    $$('[data-week]').forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-checked', String(on)); });
+    const h = $('#needed'); if (h) h.value = b.dataset.week; const e = $('#needed-err'); if (e) e.textContent = '';
+  }));
   if (r === 'cart') {
     $$('[data-line]').forEach(b => b.addEventListener('click', () => { const i = +b.dataset.line, l = store.getCart()[i]; store.setQty(i, l.quantity + Number(b.dataset.d)); route(); $(`[data-line="${i}"][data-d="${b.dataset.d}"]`)?.focus(); }));
     $$('[data-qty]').forEach(inp => inp.addEventListener('change', () => { store.setQty(+inp.dataset.qty, parseFloat(inp.value) || 0); route(); }));
@@ -548,7 +590,8 @@ function bindCheckout() {
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) { err('email', v('email') ? "That email address doesn't look right." : 'Please add your email so Sydney can reply.'); ok = false; }
     const cart0 = store.getCart().filter(l => BY[l.product_id]), custom0 = cartIsCustom(cart0);
     const nb = v('needed'), min = minNeededBy(custom0);
-    if (!nb) { err('needed', 'Please choose the date you need your order.'); ok = false; }
+    if (weeksMode(cart0) && !(chosenWeek() && chosenWeek().pickup_date === nb)) { err('needed', 'Please choose one of the open weeks.'); ok = false; }
+    else if (!nb) { err('needed', 'Please choose the date you need your order.'); ok = false; }
     else if (nb < min) { err('needed', custom0 ? `Custom orders need about ${noticeText(customCfg().min_lead_days)}\u2019 notice. Please choose ${niceDate(min)} or later.` : `Please choose ${niceDate(min)} or later.`); ok = false; }
     const pd = pickupDayName();
     if (nb && nb >= min && pd && new Date(nb + 'T12:00:00').getDay() !== ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(pd)) { err('needed', `Pickup and delivery are on ${pd}s. Please choose ${niceDate(min)} or another ${pd}.`); ok = false; }
