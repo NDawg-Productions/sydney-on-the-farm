@@ -46,11 +46,24 @@
     }).join('');
   }
   function syncMethod() {
-    var m = chosenMethod(), lf = document.getElementById('location-field'), dn = document.getElementById('delivery-note');
+    var m = chosenMethod(), lf = document.getElementById('location-field'), dn = document.getElementById('delivery-note'), da = document.getElementById('delivery-area-field');
     if (lf) lf.hidden = m !== 'pickup';
     if (dn) dn.hidden = m !== 'delivery';
+    if (da) da.hidden = m !== 'delivery';
+    updateTotals();
   }
-  setDateMin(); renderLocations(); syncMethod();
+  function renderDeliveryAreas() {
+    var box = document.getElementById('delivery-area-opts'); if (!box) return;
+    var keep = (form.querySelector('[name="delivery_area"]:checked') || {}).value;
+    box.innerHTML = S.deliveryAreas().map(function (a) {
+      return '<label class="method-opt"><input type="radio" name="delivery_area" value="' + S.esc(a.id) + '"' + (keep === a.id ? ' checked' : '') + '><span>' + S.esc(a.label) + '</span></label>';
+    }).join('');
+  }
+  function chosenDeliveryArea() {
+    var el = form && form.querySelector('[name="delivery_area"]:checked');
+    return el && el.value ? el.value : '';
+  }
+  setDateMin(); renderLocations(); renderDeliveryAreas(); syncMethod();
 
   if (CFG.ORDER_ENDPOINT) { if (soon) soon.hidden = true; if (form) form.hidden = false; }
   else { if (soon) soon.hidden = false; if (form) form.hidden = true; }
@@ -76,7 +89,11 @@
       opt = '<select aria-label="Size for ' + S.esc(p.name) + '" data-opt="' + S.esc(p.slug) + '">' +
         p.options.map(function (o) { return '<option value="' + S.esc(o.id) + '"' + (cartLine && cartLine.option_id === o.id ? ' selected' : '') + '>' + S.esc(o.label) + '</option>'; }).join('') + '</select>';
     }
-    var price = (!stepped && p.options && p.options.length) ? S.priceText(p.options[0].price != null ? p.options[0].price : p.price) : S.priceText(p.price);
+    var price = S.packPrices(p) ? S.packPriceText(p) : ((!stepped && p.options && p.options.length) ? S.priceText(p.options[0].price != null ? p.options[0].price : p.price) : S.priceText(p.price));
+    if (stepped && qty > 0 && S.packPrices(p)) {
+      var lt = S.lineTotal(p, null, qty);
+      if (lt != null) price += ' · ' + S.priceText(lt) + ' for ' + S.esc(S.qtyLabel(qty, p));
+    }
     var qtyCtrl, left = remainingFor(p.slug);
     if (stepped) {
       var choices = S.qtyChoices(p, null, left), label = S.usesQtyStep(p) && p.dozens_per_unit === 1 ? 'Amount' : 'Qty';
@@ -113,6 +130,25 @@
       return lineHtml(p, cl);
     }).join('');
     if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
+    updateTotals();
+  }
+  function updateTotals() {
+    var box = document.getElementById('order-totals'); if (!box) return;
+    var items = [];
+    Array.prototype.forEach.call(linesEl.querySelectorAll('[data-q]'), function (inp) {
+      var q = parseFloat(inp.value); if (!q || q <= 0) return;
+      var p = byId[inp.getAttribute('data-q')]; if (!p) return;
+      items.push({ line_total: S.lineTotal(p, null, q) });
+    });
+    if (!items.length) { box.hidden = true; return; }
+    var tot = S.orderTotals(items, chosenMethod(), chosenDeliveryArea());
+    box.hidden = false;
+    var sub = document.getElementById('subtotal-amt'); if (sub) sub.innerHTML = tot.subtotal != null ? S.priceText(tot.subtotal) : S.priceText(null);
+    var dline = document.getElementById('delivery-fee-line'), damt = document.getElementById('delivery-fee-amt');
+    if (dline) dline.hidden = chosenMethod() !== 'delivery';
+    if (damt) damt.textContent = tot.delivery_pending ? 'Sydney will confirm' : (tot.delivery_fee === 0 ? 'Free' : (tot.delivery_fee != null ? S.priceText(tot.delivery_fee).replace(/<[^>]+>/g, '') : 'Sydney will confirm'));
+    var tamt = document.getElementById('total-amt');
+    if (tamt) tamt.innerHTML = tot.total_known ? S.priceText(tot.total) : (tot.subtotal != null && tot.delivery_pending ? S.priceText(tot.subtotal) + ' + delivery' : S.priceText(null));
   }
   linesEl.addEventListener('change', function (e) { if (e.target && e.target.getAttribute('data-q')) render(true); });
 
@@ -155,6 +191,8 @@
       setErr('pickup_date', 'Pickup and delivery are on ' + pickupDay() + 's. Please choose ' + niceDate(nextPickupOnOrAfter(date, pickupDay())) + ' or another ' + pickupDay() + '.'); good = false;
     }
     if (chosenMethod() === 'pickup' && !chosenLocation()) { setErr('location', 'Please choose a pickup spot.'); good = false; }
+    setErr('delivery_area', '');
+    if (chosenMethod() === 'delivery' && !chosenDeliveryArea()) { setErr('delivery_area', 'Please choose a delivery area.'); good = false; }
     return good;
   }
 
@@ -175,7 +213,7 @@
       submitted_at: new Date().toISOString(),
       source: CFG.SOURCE || 'sydneyonthefarm.ca',
       customer: { name: val('name'), email: val('email') || null, phone: val('phone') || null },
-      pickup: { requested_date: val('pickup_date'), method: chosenMethod(), location: chosenMethod() === 'pickup' ? chosenLocation() : null },
+      pickup: { requested_date: val('pickup_date'), method: chosenMethod(), location: chosenMethod() === 'pickup' ? chosenLocation() : null, delivery_area: chosenMethod() === 'delivery' ? chosenDeliveryArea() : null },
       items: items,
       notes: val('notes') || null,
       allergy_note: val('allergy') || null,
@@ -201,9 +239,16 @@
     fail.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
 
-  function showOk(orderId) {
+  function showOk(orderId, res) {
     var num = document.getElementById('ok-order-num');
     if (num) num.textContent = orderId || '';
+    var totLine = document.getElementById('ok-total-line');
+    var text = '';
+    if (res && res.total_text) text = 'The total is ' + res.total_text + '.';
+    else if (res && res.total != null) text = 'The total is $' + Number(res.total).toFixed(2) + ' CAD.';
+    if (totLine) totLine.textContent = text;
+    var pay = document.getElementById('ok-pay-line');
+    if (pay) pay.textContent = 'Sydney will confirm your order and email you the payment link with your total.';
     ok.hidden = false;
     ok.scrollIntoView({ behavior: 'smooth', block: 'center' });
   }
@@ -245,7 +290,7 @@
         form.reset();
         setDateMin(); renderLocations(); syncMethod();
         render();
-        showOk(id);
+        showOk(id, data);
       })
       .catch(function (err) {
         showFail(err && err.fromServer ? err.message : null);
@@ -253,7 +298,10 @@
       .then(function () { btn.disabled = false; btn.textContent = 'Send my order request'; });
   });
 
-  form.addEventListener('change', function (e) { if (e.target && e.target.name === 'method') syncMethod(); });
+  form.addEventListener('change', function (e) {
+    if (e.target && e.target.name === 'method') syncMethod();
+    if (e.target && e.target.name === 'delivery_area') updateTotals();
+  });
   document.getElementById('clear-btn').addEventListener('click', function () { S.setCart([]); render(); });
 
   function applyOrdering() {
@@ -270,7 +318,7 @@
   }
   S.loadProducts().then(function (data) {
     products = data.products; products.forEach(function (p) { byId[p.slug] = p; }); ordering = data.ordering || null;
-    applyOrdering(); renderLocations(); syncMethod(); render();
+    applyOrdering(); renderLocations(); renderDeliveryAreas(); syncMethod(); render();
   }).catch(function () {
     linesEl.innerHTML = '<li class="notice">We couldn\'t load the product list. Please refresh the page, or tell us what you\'d like in the notes box below.</li>';
   });

@@ -6,7 +6,7 @@
  *   Do not turn this on for the live site.
  */
 export const CONFIG = {
-  ENDPOINT: '',
+  ENDPOINT: 'https://script.google.com/macros/s/AKfycbweBmyl4vydmlmGHfbzm4Ky9rUS5EpZvzoVZ-cvX0xCk2qRLjzYHw6FXiofTh55xmkt/exec',
   DEMO: false,
 
   // true = when ENDPOINT is set, load the menu (prices, photos, availability) from Sydney's Google Sheet.
@@ -32,7 +32,7 @@ export const CONFIG = {
   CONTACT_EMAIL: 'hi@sydneyonthefarm.ca',
   INSTAGRAM_URL: 'https://www.instagram.com/sydneybakesonthefarm/',
   FACEBOOK_URL: 'https://www.facebook.com/sydneybakesonthefarm',
-  // Prices are not set yet: a blank price shows this text. Never invent a price.
+  // Shown wherever a price is blank. Never invent a price. Regular cookies are priced in data/products.json.
   PRICE_PLACEHOLDER: 'Pricing coming soon',
 
   // Pickup (Thursdays, free). The live Sheet sends the same list in its menu answer; this copy is the fallback.
@@ -40,6 +40,14 @@ export const CONFIG = {
   PICKUP_LOCATIONS: [
     { id: 'spruce-grove', label: 'Spruce Grove: Tri Leisure Centre', times: '1 to 2 pm' },
     { id: 'devon', label: 'Devon: ice rink', times: '3:30 to 4:30 pm' }
+  ],
+  DELIVERY_FEE_TOWN: 10,
+  FREE_DELIVERY_OVER: 50,
+  DELIVERY_AREAS: [
+    { id: 'graminia', label: 'Graminia (free)' },
+    { id: 'devon', label: 'Devon ($10, free on orders over $50)' },
+    { id: 'spruce-grove', label: 'Spruce Grove ($10, free on orders over $50)' },
+    { id: 'other', label: 'Somewhere else (Sydney will confirm the fee)' }
   ],
   SOURCE: 'www.sydneyonthefarm.ca/app'
 };

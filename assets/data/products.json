@@ -28,7 +28,22 @@
       "category": "baking",
       "price": null,
       "availability": "available",
-      "options": [],
+      "options": [
+        {
+          "id": "half-dozen",
+          "label": "Half dozen (6 cookies)",
+          "price": 15,
+          "dozens_per_unit": 0.5,
+          "available": true
+        },
+        {
+          "id": "dozen",
+          "label": "1 dozen (12 cookies)",
+          "price": 28,
+          "dozens_per_unit": 1,
+          "available": true
+        }
+      ],
       "allergens": null,
       "note": null,
       "dozens_per_unit": 1,
@@ -44,7 +59,22 @@
       "category": "baking",
       "price": null,
       "availability": "available",
-      "options": [],
+      "options": [
+        {
+          "id": "half-dozen",
+          "label": "Half dozen (6 cookies)",
+          "price": 15,
+          "dozens_per_unit": 0.5,
+          "available": true
+        },
+        {
+          "id": "dozen",
+          "label": "1 dozen (12 cookies)",
+          "price": 28,
+          "dozens_per_unit": 1,
+          "available": true
+        }
+      ],
       "allergens": null,
       "note": null,
       "dozens_per_unit": 1,
@@ -60,7 +90,22 @@
       "category": "baking",
       "price": null,
       "availability": "available",
-      "options": [],
+      "options": [
+        {
+          "id": "half-dozen",
+          "label": "Half dozen (6 cookies)",
+          "price": 15,
+          "dozens_per_unit": 0.5,
+          "available": true
+        },
+        {
+          "id": "dozen",
+          "label": "1 dozen (12 cookies)",
+          "price": 28,
+          "dozens_per_unit": 1,
+          "available": true
+        }
+      ],
       "allergens": null,
       "note": null,
       "dozens_per_unit": 1,
@@ -76,7 +121,22 @@
       "category": "baking",
       "price": null,
       "availability": "available",
-      "options": [],
+      "options": [
+        {
+          "id": "half-dozen",
+          "label": "Half dozen (6 cookies)",
+          "price": 15,
+          "dozens_per_unit": 0.5,
+          "available": true
+        },
+        {
+          "id": "dozen",
+          "label": "1 dozen (12 cookies)",
+          "price": 28,
+          "dozens_per_unit": 1,
+          "available": true
+        }
+      ],
       "allergens": null,
       "note": null,
       "dozens_per_unit": 1,

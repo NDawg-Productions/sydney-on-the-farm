@@ -166,6 +166,7 @@ p{margin-bottom:1.1em}
 .order-line .sub{font-size:.88rem;color:var(--ink-soft)}
 .order-line .ctrls{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .order-line.is-off{opacity:.9}
+.order-totals{margin-top:14px;padding-top:12px;border-top:1px solid var(--nude)}.order-totals p{margin:0 0 4px;display:flex;justify-content:space-between;gap:12px}
 label,.lbl{display:block;font-weight:700;margin-bottom:4px;color:var(--ink)}
 .field{margin-bottom:18px}
 .hint{font-size:.88rem;color:var(--ink-soft);margin-top:4px}

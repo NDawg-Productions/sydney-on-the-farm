@@ -17,8 +17,11 @@
     if (orderable && S.usesQtyStep(p) && p.dozens_per_unit === 1) {
       opts += '<p class="small muted">Sold in half-dozen amounts (6, 12, 18, …)' + (canOrder ? '. Choose the amount on the Order page.' : '.') + '</p>';
     }
-    var price = (!orderable || (p.options && p.options.length))
-      ? '' : '<p class="price">' + S.priceText(p.price) + (p.unit && p.price != null ? ' <span class="small muted">per ' + S.esc(String(p.unit).replace(/^per\s+/i, '')) + '</span>' : '') + '</p>';
+    var price;
+    if (!orderable) price = '';
+    else if (S.packPrices(p)) price = '<p class="price">' + S.packPriceText(p) + '</p>';
+    else if (p.options && p.options.length) price = '';
+    else price = '<p class="price">' + S.priceText(p.price) + (p.unit && p.price != null ? ' <span class="small muted">per ' + S.esc(String(p.unit).replace(/^per\s+/i, '')) + '</span>' : '') + '</p>';
     var allergens = p.allergens && p.allergens.length
       ? '<p class="allergens"><strong>Allergens:</strong> ' + p.allergens.map(S.esc).join(', ') + '</p>'
       : (orderable ? '<p class="allergens"><strong>Allergens:</strong> Made in a kitchen that handles wheat, milk, eggs, nuts and soy. Ingredient list on request · <a href="disclaimer.html">kitchen notes</a></p>' : '');

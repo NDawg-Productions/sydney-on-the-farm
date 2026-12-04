@@ -51,6 +51,68 @@
     if (p == null || isNaN(p)) return '<span class="price-soon">' + S.esc(CFG.PRICE_PLACEHOLDER || 'Pricing coming soon') + '</span>';
     return '$' + Number(p).toFixed(2);
   };
+  /* Regular cookies: $15 per half dozen, $28 per dozen (18 cookies = $43, not 1.5 × $28). */
+  S.packPrices = function (p) {
+    if (!p || !p.options) return null;
+    var half = null, dozen = null;
+    p.options.forEach(function (o) {
+      var id = String(o.id || '').toLowerCase();
+      if ((id === 'half-dozen' || id === '6-pack') && o.price != null) half = o.price;
+      if ((id === 'dozen' || id === '12-pack') && o.price != null) dozen = o.price;
+    });
+    return (half != null && dozen != null) ? { half: half, dozen: dozen } : null;
+  };
+  S.packLineTotal = function (qtyInDozens, packs) {
+    if (!packs) return null;
+    var q = Math.round(Number(qtyInDozens) * 2) / 2;
+    if (!(q > 0)) return 0;
+    var wholes = Math.floor(q + 1e-9);
+    var hasHalf = Math.abs(q - wholes - 0.5) < 1e-9;
+    if (!hasHalf && Math.abs(q - wholes) > 1e-9) return null;
+    return Math.round((wholes * packs.dozen + (hasHalf ? packs.half : 0)) * 100) / 100;
+  };
+  S.lineTotal = function (p, opt, qty) {
+    var packs = S.packPrices(p);
+    if (packs && p && p.dozens_per_unit === 1 && !opt) return S.packLineTotal(qty, packs);
+    var unit = opt && opt.price != null ? opt.price : (p && p.price != null ? p.price : null);
+    if (unit == null) return null;
+    return Math.round(unit * qty * 100) / 100;
+  };
+  S.packPriceText = function (p) {
+    var packs = S.packPrices(p);
+    if (!packs) return S.priceText(p && p.price);
+    return S.priceText(packs.half) + ' per ½ dozen · ' + S.priceText(packs.dozen) + ' per dozen';
+  };
+  S.deliveryAreas = function () {
+    return CFG.DELIVERY_AREAS || [
+      { id: 'graminia', label: 'Graminia (free)' },
+      { id: 'devon', label: 'Devon ($10, free on orders over $50)' },
+      { id: 'spruce-grove', label: 'Spruce Grove ($10, free on orders over $50)' },
+      { id: 'other', label: 'Somewhere else (Sydney will confirm the fee)' }
+    ];
+  };
+  S.deliveryFee = function (method, areaId, subtotal) {
+    if (method !== 'delivery') return 0;
+    if (areaId === 'graminia') return 0;
+    if (areaId === 'other' || !areaId) return null;
+    if (areaId !== 'devon' && areaId !== 'spruce-grove') return null;
+    var fee = Number(CFG.DELIVERY_FEE_TOWN); if (!(fee >= 0)) fee = 10;
+    var thresh = Number(CFG.FREE_DELIVERY_OVER); if (!(thresh >= 0)) thresh = 50;
+    if (subtotal != null && subtotal >= thresh) return 0;
+    return fee;
+  };
+  S.orderTotals = function (items, method, areaId) {
+    var sub = 0, known = true;
+    (items || []).forEach(function (it) {
+      if (it.line_total == null) { known = false; return; }
+      sub += it.line_total;
+    });
+    if (!known) return { subtotal: null, delivery_fee: S.deliveryFee(method, areaId, null), total: null, total_known: false, delivery_pending: method === 'delivery' && S.deliveryFee(method, areaId, null) == null };
+    sub = Math.round(sub * 100) / 100;
+    var fee = S.deliveryFee(method, areaId, sub);
+    if (method === 'delivery' && fee == null) return { subtotal: sub, delivery_fee: null, total: null, total_known: false, delivery_pending: true };
+    return { subtotal: sub, delivery_fee: fee || 0, total: Math.round((sub + (fee || 0)) * 100) / 100, total_known: true, delivery_pending: false };
+  };
 
   S.picture = function (base, alt, sizes) {
     return '<picture><source type="image/webp" srcset="assets/img/' + base + '.webp">' +
@@ -144,5 +206,11 @@
     if (o.sold_out) return 'notice';
     return 'notice ok';
   };
+
+  /* Hide leftover "coming soon" notes on pages that still keep them as a fallback when the endpoint is empty. */
+  if (CFG.ORDER_ENDPOINT) {
+    document.querySelectorAll('[data-soon-only]').forEach(function (el) { el.hidden = true; });
+    document.querySelectorAll('[data-live-only]').forEach(function (el) { el.hidden = false; });
+  }
 
 })();

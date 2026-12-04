@@ -50,14 +50,14 @@
   <p class="script">let's talk treats</p>
   <h1>Order request</h1>
   <div class="orn" aria-hidden="true"><svg><use href="#orn"/></svg></div>
-  <p class="lead">Online ordering is coming soon. You can browse the menu now. When it opens, orders will run Friday through the end of day Tuesday, with free pickup on Thursday. Pricing is coming soon.</p>
+  <p class="lead">Send Sydney an order request. Orders open Friday and close at the end of the day Tuesday, with free pickup on Thursday. Regular cookies are $15 per ½ dozen or $28 per dozen.</p>
 </section>
 <section class="section" style="padding-top:20px">
   <div class="wrap narrow">
 
     <div class="notice" id="week-note" hidden role="status"></div>
     <div class="notice" id="soon-note" role="status"><strong>Online ordering coming soon.</strong> You can browse the <a href="products.html">menu</a> now. To request cookies in the meantime, email <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> or message us on <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">Instagram</a> or <a href="https://www.facebook.com/sydneybakesonthefarm" rel="noopener">Facebook</a>.</div>
-    <div class="notice ok" id="ok-note" hidden role="status"><strong>Thank you!</strong> We've got your request and will reply soon to confirm.<p class="ok-follow">Your order number is <strong id="ok-order-num"></strong>. You can check its status later in the <a href="https://www.sydneyonthefarm.ca/app/" rel="noopener">Sydney on the Farm Direct app</a>.</p></div>
+    <div class="notice ok" id="ok-note" hidden role="status"><strong>Thank you — we've got your order request.</strong><p class="ok-follow">Your order number is <strong id="ok-order-num"></strong>. <span id="ok-total-line"></span></p><p class="ok-follow" id="ok-pay-line">Sydney will confirm your order and email you the payment link with your total.</p><p class="ok-follow">You can check its status later in the <a href="https://www.sydneyonthefarm.ca/app/" rel="noopener">Sydney on the Farm Direct app</a>.</p></div>
     <div class="notice" id="fail-note" hidden role="alert"><strong>Sorry, that didn't go through.</strong> <span id="fail-msg"></span><span id="fail-fallback">Please try again in a moment, or contact us directly: <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a>. Your items are still here, so you can try again.</span></div>
 
     <form id="order-form" hidden novalidate>
@@ -66,6 +66,11 @@
         <p class="hint" style="margin:-6px 0 8px">Set a quantity for each item you want. Items you added on the Products page are filled in for you. Seasonal items may not always be available.</p>
         <ul class="order-lines" id="order-lines"><li class="loading-note">Loading products…</li></ul>
         <p class="err" id="items-err" role="alert"></p>
+        <div class="order-totals" id="order-totals" hidden>
+          <p>Subtotal: <span id="subtotal-amt"></span></p>
+          <p id="delivery-fee-line" hidden>Delivery: <span id="delivery-fee-amt"></span></p>
+          <p><strong>Total: <span id="total-amt"></span></strong></p>
+        </div>
         <p style="margin-top:12px"><button type="button" class="link-btn" id="clear-btn">Clear all quantities</button></p>
       </div>
 
@@ -89,8 +94,13 @@
           <div class="method-opts" id="location-opts"></div>
           <p class="err" id="location-err" role="alert"></p>
         </fieldset>
+        <fieldset class="field method-field" id="delivery-area-field" hidden>
+          <legend>Delivery area</legend>
+          <div class="method-opts" id="delivery-area-opts"></div>
+          <p class="err" id="delivery_area-err" role="alert"></p>
+        </fieldset>
         <div class="field" id="delivery-note" hidden>
-          <p class="hint" id="method-hint"><strong>Delivery is for regular customers only</strong>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is $10, free on orders over $50. Delivery pricing otherwise depends on distance. Please tell us your town or area in the notes box below, and Sydney will confirm delivery with you.</p>
+          <p class="hint" id="method-hint"><strong>Delivery is for regular customers only</strong>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is $10, free on orders over $50. Delivery pricing otherwise depends on distance. Sydney will confirm delivery with you.</p>
         </div>
       </div>
 
@@ -130,7 +140,7 @@
         <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="form-actions">
           <button type="submit" class="btn" id="submit-btn">Send my order request</button>
-          <span class="small muted">No payment is taken on this page. When Sydney confirms your order, she'll send payment details (Square).</span>
+          <span class="small muted">No payment is taken on this page. After Sydney confirms your order, she'll email you a Square payment link with your total.</span>
         </div>
       </div>
     </form>

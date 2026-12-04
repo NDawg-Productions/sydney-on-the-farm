@@ -72,6 +72,64 @@ const AVAIL = { 'available': ['Available', 'now'], 'seasonal': ['Seasonal', 'sea
 const orderable = p => p.availability === 'available' || (p.availability === 'seasonal' && p.in_season !== false);
 const unitPrice = (p, optId) => { const o = (p.options || []).find(o => o.id === optId); return o && o.price != null ? o.price : (p.price ?? null); };
 const optLabel = (p, optId) => (p.options || []).find(o => o.id === optId)?.label ?? null;
+const packPrices = p => {
+  if (!p?.options) return null;
+  let half = null, dozen = null;
+  p.options.forEach(o => {
+    const id = String(o.id || '').toLowerCase();
+    if ((id === 'half-dozen' || id === '6-pack') && o.price != null) half = o.price;
+    if ((id === 'dozen' || id === '12-pack') && o.price != null) dozen = o.price;
+  });
+  return (half != null && dozen != null) ? { half, dozen } : null;
+};
+const packLineTotal = (qty, packs) => {
+  if (!packs) return null;
+  const q = Math.round(Number(qty) * 2) / 2;
+  if (!(q > 0)) return 0;
+  const wholes = Math.floor(q + 1e-9);
+  const hasHalf = Math.abs(q - wholes - 0.5) < 1e-9;
+  if (!hasHalf && Math.abs(q - wholes) > 1e-9) return null;
+  return Math.round((wholes * packs.dozen + (hasHalf ? packs.half : 0)) * 100) / 100;
+};
+const lineTotal = (p, optId, qty) => {
+  const packs = packPrices(p);
+  const opt = (p?.options || []).find(o => o.id === optId);
+  if (packs && p?.dozens_per_unit === 1 && !opt) return packLineTotal(qty, packs);
+  const unit = unitPrice(p, optId);
+  return unit == null ? null : Math.round(unit * qty * 100) / 100;
+};
+const packPriceText = p => {
+  const packs = packPrices(p);
+  if (!packs) return money(p?.price);
+  return `${money(packs.half)} per ½ dozen · ${money(packs.dozen)} per dozen`;
+};
+const deliveryAreas = () => CONFIG.DELIVERY_AREAS || [
+  { id: 'graminia', label: 'Graminia (free)' },
+  { id: 'devon', label: 'Devon ($10, free on orders over $50)' },
+  { id: 'spruce-grove', label: 'Spruce Grove ($10, free on orders over $50)' },
+  { id: 'other', label: 'Somewhere else (Sydney will confirm the fee)' }
+];
+const deliveryFee = (method, areaId, subtotal) => {
+  if (method !== 'delivery') return 0;
+  if (areaId === 'graminia') return 0;
+  if (areaId === 'other' || !areaId) return null;
+  if (areaId !== 'devon' && areaId !== 'spruce-grove') return null;
+  const fee = Number(CONFIG.DELIVERY_FEE_TOWN), thresh = Number(CONFIG.FREE_DELIVERY_OVER);
+  const f = fee >= 0 ? fee : 10, cap = thresh >= 0 ? thresh : 50;
+  if (subtotal != null && subtotal >= cap) return 0;
+  return f;
+};
+const cartTotals = (cart, method = 'pickup', areaId = '') => {
+  let sub = 0, known = true;
+  cart.forEach(l => { const n = lineTotal(BY[l.product_id], l.option_id, l.quantity); if (n == null) known = false; else sub += n; });
+  if (!known) return { subtotal: null, delivery_fee: deliveryFee(method, areaId, null), total: null, total_known: false, delivery_pending: method === 'delivery' && deliveryFee(method, areaId, null) == null };
+  sub = Math.round(sub * 100) / 100;
+  const fee = deliveryFee(method, areaId, sub);
+  if (method === 'delivery' && fee == null) return { subtotal: sub, delivery_fee: null, total: null, total_known: false, delivery_pending: true };
+  return { subtotal: sub, delivery_fee: fee || 0, total: Math.round((sub + (fee || 0)) * 100) / 100, total_known: true, delivery_pending: false };
+};
+const totalText = tot => tot.total_known ? money(tot.total) : (tot.subtotal != null && tot.delivery_pending ? money(tot.subtotal) + ' + delivery' : money(null));
+const feeText = tot => tot.delivery_pending ? 'Sydney will confirm' : (tot.delivery_fee === 0 ? 'Free' : money(tot.delivery_fee));
 const BADGE = 'img/badge-clean.svg';
 
 function photo(p, cls = 'photo', big = false) {
@@ -93,6 +151,7 @@ const tag = p => { const [t, c] = AVAIL[p.availability] || AVAIL.available; retu
 function priceOf(p) {
   if (p.availability === 'coming-soon') return '<span class="muted">Coming soon</span>';
   if (!orderable(p)) return '<span class="muted">Not on right now</span>';
+  if (packPrices(p)) return packPriceText(p);
   if (p.options?.length) { const ps = p.options.map(o => o.price).filter(x => x != null); return ps.length ? 'from ' + money(Math.min(...ps)) : money(null); }
   return money(p.price);
 }
@@ -150,7 +209,7 @@ function homeView() {
     <div>
       <p class="script">Fresh from the farm kitchen</p>
       <h1>Home baking, made with love near Devon, Alberta</h1>
-      <p class="lede">Small-batch cookies from Sydney's farm kitchen near Devon, Alberta. Browse the menu now — online ordering is coming soon.</p>
+      <p class="lede">Small-batch cookies from Sydney's farm kitchen near Devon, Alberta. Orders open Friday and close at the end of the day Tuesday.</p>
       <div class="hero-ctas"><a class="btn" href="#/menu">Browse the menu</a><a class="btn btn-ghost" href="#/orders">My orders</a></div>
     </div>
   </section>
@@ -234,11 +293,11 @@ function productView(slug) {
       </ul>
       ${can && !isEndpointMissing() ? `<form id="add-form" novalidate>
         ${!usesQtyStep(p) && opts.length ? `<fieldset><legend>Size</legend><div class="opts">${opts.map((o, i) => `<label class="opt"><input type="radio" name="opt" value="${esc(o.id)}" ${i ? '' : 'checked'}><span>${esc(o.label)} · ${money(o.price ?? p.price)}</span></label>`).join('')}</div></fieldset>`
-          : `<p><b>Price:</b> ${money(p.price)}</p>`}
+          : `<p><b>Price:</b> ${packPrices(p) ? packPriceText(p) : money(p.price)}</p>`}
         ${qtyField(p)}
         <button class="btn btn-block" type="submit"${maxQtyForRemaining(p, null, remainingAfterCart()) < minQty(p) ? ' disabled' : ''}>Add to cart</button>
         <a class="btn btn-ghost btn-block" href="#/cart" style="margin-top:.5rem">View cart</a>
-        <p class="small muted" style="margin-top:.6rem">Prices are confirmed by Sydney when she accepts your order.</p>
+        <p class="small muted" style="margin-top:.6rem">Sydney will confirm your order and then email you a Square payment link with your total.</p>
       </form>` : (isEndpointMissing() ? comingSoonNotice() : `<p class="notice">${p.availability === 'seasonal' ? 'This seasonal treat is not on right now. Check back soon!' : 'This one is coming soon. Check back later!'}</p>`)}
     </div>
   </article>`;
@@ -247,18 +306,17 @@ function productView(slug) {
 function cartView() {
   const cart = store.getCart().filter(l => BY[l.product_id]);
   if (!cart.length) return `<h1>Cart</h1><div class="empty card"><img src="${BADGE}" alt="" width="120" height="120"><h2>Your cart is empty</h2><p>Have a look at what Sydney is baking.</p><a class="btn" href="#/menu">Browse the menu</a></div>`;
-  const anyTBD = cart.some(l => unitPrice(BY[l.product_id], l.option_id) == null);
-  const total = cart.reduce((t, l) => t + (unitPrice(BY[l.product_id], l.option_id) || 0) * l.quantity, 0);
+  const tot = cartTotals(cart, 'pickup', '');
   const closed = isOrderingClosed(DATA && DATA.ordering);
   return `<div class="narrow"><h1>Cart</h1>
   ${weekBanner()}
-  <ul class="lines">${cart.map((l, i) => { const p = BY[l.product_id], u = unitPrice(p, l.option_id), o = optLabel(p, l.option_id); return `<li class="line">
+  <ul class="lines">${cart.map((l, i) => { const p = BY[l.product_id], o = optLabel(p, l.option_id), lt = lineTotal(p, l.option_id, l.quantity); return `<li class="line">
     <div class="thumb">${photo(p)}</div>
-    <div><div class="nm">${esc(p.name)}</div><div class="sub">${o ? esc(o) + ' · ' : ''}${money(u)} each</div><button class="linkbtn" type="button" data-remove="${i}">Remove<span class="hp"> ${esc(p.name)}</span></button></div>
+    <div><div class="nm">${esc(p.name)}</div><div class="sub">${o ? esc(o) + ' · ' : ''}${packPrices(p) ? packPriceText(p) : (money(unitPrice(p, l.option_id)) + ' each')}${lt != null ? ' · ' + money(lt) : ''}</div><button class="linkbtn" type="button" data-remove="${i}">Remove<span class="hp"> ${esc(p.name)}</span></button></div>
     ${cartQty(p, l, i)}
   </li>`; }).join('')}</ul>
-  <div class="totals"><span>Estimated total</span><span>${anyTBD ? money(null) : money(total)}</span></div>
-  <p class="small muted">Sydney confirms the final total when she accepts your order. Nothing is charged in the app: she'll send payment details (Square) once your order is confirmed.</p>
+  <div class="totals"><span>Estimated total</span><span>${totalText(tot)}</span></div>
+  <p class="small muted">Nothing is charged in the app. After Sydney confirms your order, she'll email you a Square payment link with your total.</p>
   ${isEndpointMissing() ? comingSoonNotice() : (closed ? `<p class="notice" role="status">${DATA.ordering ? `<b>${esc(DATA.ordering.message_short)}</b> ${esc(DATA.ordering.message)}` : 'Ordering is closed just now.'}</p>` : `<a class="btn btn-block" href="#/checkout">Request this order</a>`)}
   <p style="text-align:center;margin-top:.8rem"><a href="#/menu">Keep browsing</a></p></div>`;
 }
@@ -276,7 +334,7 @@ function checkoutView() {
     const notice = isEndpointMissing() ? comingSoonNotice() : `<div class="notice" role="status"><strong>${esc(o && o.message_short ? o.message_short : 'Ordering is closed just now.')}</strong> ${esc(o && o.message ? o.message : '')}</div>`;
     return `<a class="back" href="#/cart">‹ Cart</a><h1>Request your order</h1>
     ${notice}
-    <aside class="card summary" aria-label="Order summary"><h2>Your order</h2><ul class="lines">${cart.map(l => { const p = BY[l.product_id], o = optLabel(p, l.option_id); return `<li><span>${l.quantity} × ${esc(p.name)}${o ? ' (' + esc(o) + ')' : ''}</span><span>${money(unitPrice(p, l.option_id))}</span></li>`; }).join('')}</ul><a class="small" href="#/cart">Edit cart</a></aside>
+    <aside class="card summary" aria-label="Order summary"><h2>Your order</h2><ul class="lines">${cart.map(l => { const p = BY[l.product_id], o = optLabel(p, l.option_id); return `<li><span>${qtyLabel(l.quantity, p)} ${esc(p.name)}${o ? ' (' + esc(o) + ')' : ''}</span><span>${money(lineTotal(p, l.option_id, l.quantity))}</span></li>`; }).join('')}</ul><a class="small" href="#/cart">Edit cart</a></aside>
     <p style="text-align:center;margin-top:.8rem"><a href="#/menu">Back to the menu</a></p>`;
   }
   const me = store.getPref('customer', {}), min = minNeededBy();
@@ -299,7 +357,10 @@ function checkoutView() {
     <fieldset class="field" id="location-field"><legend>Pickup spot</legend>
       <div class="radios opts">${pickupSpots().map(l => `<label class="opt"><input type="radio" name="location" value="${esc(l.id)}"><span>${esc(l.label)}<br><small class="muted">${esc(pickupDay ? pickupDay + 's, ' : '')}${esc(l.times || '')}</small></span></label>`).join('')}</div>
       <div class="err" id="location-err" role="alert"></div></fieldset>
-    <div class="field" id="delivery-note" hidden><div class="hint"><b>Delivery is for regular customers only</b>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is $10, free on orders over $50. Delivery pricing otherwise depends on distance. Please put your town or area in the order notes, and Sydney will confirm delivery with you.</div></div>
+    <fieldset class="field" id="delivery-area-field" hidden><legend>Delivery area</legend>
+      <div class="radios opts">${deliveryAreas().map(a => `<label class="opt"><input type="radio" name="delivery_area" value="${esc(a.id)}"><span>${esc(a.label)}</span></label>`).join('')}</div>
+      <div class="err" id="delivery_area-err" role="alert"></div></fieldset>
+    <div class="field" id="delivery-note" hidden><div class="hint"><b>Delivery is for regular customers only</b>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is $10, free on orders over $50. Delivery pricing otherwise depends on distance. Sydney will confirm delivery with you.</div></div>
     <div class="field"><label class="lbl" for="allergy">Allergies <span class="muted small">(optional)</span></label>
       <textarea id="allergy" name="allergy" maxlength="500" aria-describedby="allergy-hint"></textarea><div class="hint" id="allergy-hint">Tell us about any allergies. Sydney's kitchen handles wheat, milk, eggs, nuts and soy and can't guarantee items are allergen-free.</div></div>
     <div class="field"><label class="lbl" for="notes">Order notes <span class="muted small">(optional)</span></label>
@@ -309,9 +370,9 @@ function checkoutView() {
     <div class="field"><label class="check"><input id="ack" type="checkbox" required aria-describedby="ack-err"><span>I understand this food is home-prepared in a kitchen that is not inspected, and it is not for resale. <a href="${esc(CONFIG.DISCLAIMER_URL)}" target="_blank" rel="noopener">Read the disclaimer</a></span></label><div class="err" id="ack-err"></div></div>
     <button class="btn btn-block" id="send" type="submit">${isDemo() ? 'Send order request (demo)' : 'Send order request'}</button>
     <div class="err" id="send-err" role="alert"></div>
-    <p class="small muted" style="margin-top:.6rem">No payment is taken in the app. When Sydney confirms your order, she'll send payment details (Square).</p>
+    <p class="small muted" style="margin-top:.6rem">No payment is taken in the app. After Sydney confirms your order, she'll email you a Square payment link with your total.</p>
   </form>
-  <aside class="card summary" aria-label="Order summary"><h2>Your order</h2><ul class="lines">${cart.map(l => { const p = BY[l.product_id], o = optLabel(p, l.option_id); return `<li><span>${l.quantity} × ${esc(p.name)}${o ? ' (' + esc(o) + ')' : ''}</span><span>${money(unitPrice(p, l.option_id))}</span></li>`; }).join('')}</ul><a class="small" href="#/cart">Edit cart</a></aside>
+  <aside class="card summary" aria-label="Order summary"><h2>Your order</h2><ul class="lines">${cart.map(l => { const p = BY[l.product_id], o = optLabel(p, l.option_id); return `<li><span>${qtyLabel(l.quantity, p)} ${esc(p.name)}${o ? ' (' + esc(o) + ')' : ''}</span><span>${money(lineTotal(p, l.option_id, l.quantity))}</span></li>`; }).join('')}</ul><div class="totals" id="checkout-totals"><span>Estimated total</span><span>${totalText(cartTotals(cart))}</span></div><a class="small" href="#/cart">Edit cart</a></aside>
   </div>`;
 }
 
@@ -319,7 +380,7 @@ const METHOD = { pickup: 'Pickup', delivery: 'Delivery', either: 'Pickup or deli
 const methodLine = p => { const m = METHOD[p.pickup.method] || p.pickup.method, l = p.pickup.location && pickupSpots().find(x => x.id === p.pickup.location); return l ? `${m}: ${l.label}` : m; };
 const STEPS = `<ol class="timeline">
   <li><b>Sydney reviews your request</b>She checks she can bake it for your date.</li>
-  <li><b>You get an email when it's accepted</b>Your order is then in progress, and the email has payment details (Square). If she can't fit it in, she'll let you know.</li>
+  <li><b>You get an email when it's accepted</b>That email has your total, order number, and a Square payment link. Please pay the exact amount and put your order number in the payment note. If she can't fit it in, she'll let you know.</li>
   <li><b>Another email when it's complete</b>Your order is baked and packaged. Pick it up on Thursday at the spot you chose, or Sydney will be in touch about delivery.</li></ol>`;
 function doneView(id) {
   const o = store.getOrders().find(o => o.order_id === id);
@@ -329,7 +390,9 @@ function doneView(id) {
     <p class="script">Thank you!</p><h1>Order request ${o.demo ? 'saved' : 'sent'}</h1>
     ${o.demo ? `<p class="notice ink small">Demo mode: this order is only saved on this device. Sydney hasn't received it.</p>` : ''}
     <p>Your order number</p><div class="ord">${esc(o.order_id)}</div>
+    ${o.total_text ? `<p class="small">Total: <b>${esc(o.total_text)}</b></p>` : (o.total != null ? `<p class="small">Total: <b>$${Number(o.total).toFixed(2)} CAD</b></p>` : '')}
     <p class="small">For <b>${esc(niceDate(o.payload.pickup.requested_date))}</b> · ${esc(methodLine(o.payload))}</p>
+    <p>Sydney will confirm your order and email you the payment link with your total.</p>
     <h2 style="margin-top:1rem">What happens next</h2>${STEPS}
     <a class="btn btn-block" href="#/orders">View my orders</a>
     <p style="margin-top:.8rem"><a href="#/menu">Back to the menu</a></p></div>`;
@@ -413,7 +476,7 @@ function bind(r, a) {
     $$('[data-qty]').forEach(inp => inp.addEventListener('change', () => { store.setQty(+inp.dataset.qty, parseFloat(inp.value) || 0); route(); }));
     $$('[data-remove]').forEach(b => b.addEventListener('click', () => { store.setQty(+b.dataset.remove, 0); route(); toast('Removed from cart'); }));
   }
-  if (r === 'checkout' && $('#checkout')) { bindCheckout(); const sync = () => { const m = $('[name=method]:checked')?.value; $('#location-field').hidden = m !== 'pickup'; $('#delivery-note').hidden = m !== 'delivery'; }; $$('[name=method]').forEach(x => x.addEventListener('change', sync)); sync(); }
+  if (r === 'checkout' && $('#checkout')) { bindCheckout(); const sync = () => { const m = $('[name=method]:checked')?.value; const loc = $('#location-field'), note = $('#delivery-note'), area = $('#delivery-area-field'); if (loc) loc.hidden = m !== 'pickup'; if (note) note.hidden = m !== 'delivery'; if (area) area.hidden = m !== 'delivery'; const box = $('#checkout-totals span:last-child'); if (box) { const cart = store.getCart().filter(l => BY[l.product_id]); box.innerHTML = totalText(cartTotals(cart, m, $('[name=delivery_area]:checked')?.value || '')); } }; $$('[name=method]').forEach(x => x.addEventListener('change', sync)); $$('[name=delivery_area]').forEach(x => x.addEventListener('change', sync)); sync(); }
   if (r === 'orders') {
     $$('[data-check]').forEach(b => b.addEventListener('click', () => checkStatus(b.dataset.check, b)));
     $$('[data-forget]').forEach(b => b.addEventListener('click', () => { if (confirm('Remove this order from this device? It will not cancel the order.')) { store.removeOrder(b.dataset.forget); route(); } }));
@@ -426,7 +489,7 @@ function bindCheckout() {
   const err = (id, m) => { $('#' + id + '-err').textContent = m || ''; const el = $('#' + id); if (el) el.setAttribute('aria-invalid', m ? 'true' : 'false'); };
   f.addEventListener('input', e => { const id = e.target.id; if (id && $('#' + id + '-err')) err(id, ''); });
   f.addEventListener('submit', async e => {
-    e.preventDefault(); ['name', 'email', 'needed', 'ack', 'send', 'location'].forEach(id => err(id, ''));
+    e.preventDefault(); ['name', 'email', 'needed', 'ack', 'send', 'location', 'delivery_area'].forEach(id => err(id, ''));
     let ok = true;
     if (!v('name')) { err('name', 'Please tell us your name.'); ok = false; }
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v('email'))) { err('email', v('email') ? "That email address doesn't look right." : 'Please add your email so Sydney can reply.'); ok = false; }
@@ -435,8 +498,9 @@ function bindCheckout() {
     else if (nb < min) { err('needed', `Please choose ${niceDate(min)} or later.`); ok = false; }
     const pd = pickupDayName();
     if (nb && nb >= min && pd && new Date(nb + 'T12:00:00').getDay() !== ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'].indexOf(pd)) { err('needed', `Pickup and delivery are on ${pd}s. Please choose ${niceDate(min)} or another ${pd}.`); ok = false; }
-    const method = f.querySelector('[name=method]:checked').value, loc = f.querySelector('[name=location]:checked')?.value || '';
+    const method = f.querySelector('[name=method]:checked').value, loc = f.querySelector('[name=location]:checked')?.value || '', area = f.querySelector('[name=delivery_area]:checked')?.value || '';
     if (method === 'pickup' && !loc) { err('location', 'Please choose a pickup spot.'); ok = false; }
+    if (method === 'delivery' && !area) { err('delivery_area', 'Please choose a delivery area.'); ok = false; }
     if (!$('#ack').checked) { err('ack', 'Please tick the box to confirm.'); ok = false; }
     if (!ok) { f.querySelector('[aria-invalid=true]')?.focus(); return; }
     if (v('website')) { location.hash = '#/'; return; } /* honeypot: a bot filled the hidden field; send nothing */
@@ -448,7 +512,7 @@ function bindCheckout() {
       submitted_at: new Date().toISOString(),
       source: CONFIG.SOURCE,
       customer: { name: v('name'), email: v('email'), phone: v('phone') || null },
-      pickup: { requested_date: nb, method, location: method === 'pickup' ? loc : null },
+      pickup: { requested_date: nb, method, location: method === 'pickup' ? loc : null, delivery_area: method === 'delivery' ? area : null },
       items: cart.map(l => { const p = BY[l.product_id]; return { product_id: p.slug, name: p.name, option_id: l.option_id, option_label: optLabel(p, l.option_id), quantity: l.quantity, unit_price: unitPrice(p, l.option_id) }; }),
       notes: v('notes') || null,
       allergy_note: v('allergy') || null,
@@ -460,7 +524,9 @@ function bindCheckout() {
     try {
       const res = await createOrder(payload);
       store.setPref('customer', payload.customer);
-      store.saveOrder({ order_id: res.order_id, status: res.status, demo: !!res.demo, created_at: payload.submitted_at, payload: { ...payload, order_id: res.order_id } });
+      const tot = cartTotals(cart, method, area);
+      const totalTextSaved = res.total_text || (tot.total_known ? ('$' + Number(tot.total).toFixed(2) + ' CAD') : (tot.subtotal != null && tot.delivery_pending ? ('$' + Number(tot.subtotal).toFixed(2) + ' CAD + delivery (Sydney will confirm)') : ''));
+      store.saveOrder({ order_id: res.order_id, status: res.status, demo: !!res.demo, created_at: payload.submitted_at, payload: { ...payload, order_id: res.order_id }, total: res.total != null ? res.total : tot.total, total_text: totalTextSaved });
       store.setCart([]);
       location.hash = '#/done/' + encodeURIComponent(res.order_id);
     } catch (x) {

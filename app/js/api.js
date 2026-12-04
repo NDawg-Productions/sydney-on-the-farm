@@ -25,7 +25,7 @@ export async function createOrder(payload) {
   if (isOrderingClosed()) throw new Error('Online ordering is not open yet');
   if (isDemo()) {
     await new Promise(r => setTimeout(r, 400));
-    return { ok: true, demo: true, order_id: payload.order_id, status: 'Pending review' };
+    return { ok: true, demo: true, order_id: payload.order_id, status: 'Pending review', total: null, total_text: '' };
   }
   const res = await fetch(CONFIG.ENDPOINT, {
     method: 'POST',
@@ -37,7 +37,7 @@ export async function createOrder(payload) {
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const data = await res.json().catch(() => ({}));
   if (data.ok === false) throw new Error(data.message || data.error || 'Order was not accepted');
-  return { ok: true, order_id: data.order_id || payload.order_id, status: data.status || 'Pending review' };
+  return { ok: true, order_id: data.order_id || payload.order_id, status: data.status || 'Pending review', total: data.total, total_text: data.total_text, delivery_fee: data.delivery_fee, delivery_pending: data.delivery_pending };
 }
 
 /* Menu. With an ENDPOINT, the live menu comes from Sydney's Google Sheet (?action=products), so prices, photos and

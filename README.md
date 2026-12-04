@@ -6,12 +6,12 @@ Pages: `index.html` (home), `products.html`, `order.html`, `disclaimer.html` (fo
 
 ## How to update
 - Edit files and push to `main`. GitHub Pages republishes in about a minute.
-- Menu: `assets/data/products.json` (prices are `null` until Sydney sets them). Once the order system is on, the menu comes from Sydney's Google Sheet and this file is the fallback.
+- Menu: `assets/data/products.json` is the fallback. The live menu (prices, availability) comes from Sydney's Google Sheet.
 - Settings: `assets/js/config.js`.
 - Preview locally: `python3 -m http.server 8080`, then open http://localhost:8080 and http://localhost:8080/app/.
 
 ## Ordering
-`ORDER_ENDPOINT` in `assets/js/config.js` is **empty**, so the order form shows "Online ordering opens soon" and sends nothing. The Direct app's `ENDPOINT` in `app/js/config.js` is also empty. When the order system (Google Apps Script web app, `/exec` URL) is turned on, paste its URL into both and push. The request format is in `docs/ORDER_PAYLOAD.md`.
+`ORDER_ENDPOINT` in `assets/js/config.js` and `ENDPOINT` in `app/js/config.js` point at the Google Apps Script web app (`/exec` URL). Regular cookies are $15 per half dozen and $28 per dozen. The Square payment link is not on the website: Sydney confirms each order, then the customer is emailed the link with their total and order number. The request format is in `docs/ORDER_PAYLOAD.md`.
 
 ## The Direct app
 The PWA is scoped to `/app/` (`manifest.webmanifest` `start_url`/`scope`, and the service worker at `/app/sw.js`). This site does not register a service worker at the root. If one is added later, do not give it scope `/`, or it will take over the app.
