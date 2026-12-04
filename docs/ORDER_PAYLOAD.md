@@ -38,7 +38,7 @@ Rules: do not remove or rename a `slug` once orders exist. A product with `avail
 
 ## 2. Order request payload
 
-HTTP `POST` to the configured endpoint (`ORDER_ENDPOINT` in `assets/js/config.js`; empty by default, in which case nothing is sent and the form shows an "ordering opens soon" note).
+HTTP `POST` to the configured endpoint (`ORDER_ENDPOINT` in `assets/js/config.js`; empty by default, in which case nothing is sent, the form is hidden, and the page shows "Online ordering coming soon" note).
 
 Headers: `Content-Type: text/plain;charset=utf-8`. The body is the JSON document below, serialised as a **string**. This is deliberate: `text/plain` keeps the request a CORS "simple request", so the browser sends no preflight (`OPTIONS`) request. Google Apps Script web apps cannot answer a preflight, so `application/json` would fail. Backends must `JSON.parse` the raw body (in Apps Script: `JSON.parse(e.postData.contents)`). Avoid adding custom headers (`ORDER_HEADERS` in `config.js` should stay empty for Apps Script) because they force a preflight.
 

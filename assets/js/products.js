@@ -5,6 +5,7 @@
 
   function card(p) {
     var orderable = S.isOrderable(p);
+    var canOrder = orderable && !!(window.SOTF_CONFIG && window.SOTF_CONFIG.ORDER_ENDPOINT);
     var media = (p.photo || p.photo_url)
       ? '<div class="card-media">' + S.productPhoto(p) + '</div>'
       : '<div class="card-media placeholder"><img src="assets/img/badge-clean.svg" alt="" width="200" height="200"></div>';
@@ -14,7 +15,7 @@
         p.options.map(function (o) { return '<option value="' + S.esc(o.id) + '">' + S.esc(o.label) + ' — ' + S.priceText(o.price != null ? o.price : p.price).replace(/<[^>]+>/g, '') + '</option>'; }).join('') + '</select>';
     }
     if (orderable && S.usesQtyStep(p) && p.dozens_per_unit === 1) {
-      opts += '<p class="small muted">Sold in half-dozen amounts (6, 12, 18, …). Choose the amount on the Order page.</p>';
+      opts += '<p class="small muted">Sold in half-dozen amounts (6, 12, 18, …)' + (canOrder ? '. Choose the amount on the Order page.' : '.') + '</p>';
     }
     var price = (!orderable || (p.options && p.options.length))
       ? '' : '<p class="price">' + S.priceText(p.price) + (p.unit && p.price != null ? ' <span class="small muted">per ' + S.esc(String(p.unit).replace(/^per\s+/i, '')) + '</span>' : '') + '</p>';
@@ -22,9 +23,9 @@
       ? '<p class="allergens"><strong>Allergens:</strong> ' + p.allergens.map(S.esc).join(', ') + '</p>'
       : (orderable ? '<p class="allergens"><strong>Allergens:</strong> Made in a kitchen that handles wheat, milk, eggs, nuts and soy. Ingredient list on request · <a href="disclaimer.html">kitchen notes</a></p>' : '');
     var note = p.note ? '<p class="small">' + (/^\[/.test(p.note) ? '<span class="ph">' + S.esc(p.note) + '</span>' : S.esc(p.note)) + '</p>' : '';
-    var action = orderable
+    var action = canOrder
       ? '<div class="card-actions">' + opts + '<p style="margin:10px 0 0"><button type="button" class="btn btn-small" data-add="' + S.esc(p.slug) + '">' + 'Add to order request' + '</button></p><p class="added" role="status" aria-live="polite"></p></div>'
-      : '<div class="card-actions"><p class="small muted">' + (p.availability === 'seasonal' ? 'Not in season right now. Check back soon.' : 'Not available to order yet. Check back soon.') + '</p></div>';
+      : (orderable ? (opts ? '<div class="card-actions">' + opts + '</div>' : '') : '<div class="card-actions"><p class="small muted">' + (p.availability === 'seasonal' ? 'Not in season right now. Check back soon.' : 'Not available to order yet. Check back soon.') + '</p></div>');
     return '<article class="card" data-cat="' + S.esc(p.category) + '">' + media +
       '<div class="card-body"><div class="card-meta"><span class="badge ' + (S.availClass[p.availability] || '') + '">' + S.esc(S.availText(p)) + '</span></div>' +
       '<h3 style="font-size:1.25rem;color:var(--red-text)">' + S.esc(p.name) + '</h3><p>' + S.esc(p.description) + '</p>' + price + allergens + note + action + '</div></article>';
@@ -63,6 +64,6 @@
     if (h && d.categories.some(function (c) { return c.id === h; })) current = h;
     render();
   }).catch(function () {
-    grid.innerHTML = '<p class="empty">We couldn\'t load the product list just now. Please refresh, or <a href="order.html">go to the order page</a>.</p>';
+    grid.innerHTML = '<p class="empty">We couldn\'t load the product list just now. Please refresh.</p>';
   });
 })();

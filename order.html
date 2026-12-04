@@ -50,17 +50,17 @@
   <p class="script">let's talk treats</p>
   <h1>Order request</h1>
   <div class="orn" aria-hidden="true"><svg><use href="#orn"/></svg></div>
-  <p class="lead">Choose what you'd like and when you'd need it. This is a request, not a final order: Sydney looks over every request and emails you to confirm. Orders open Friday and close at the end of the day Tuesday, with pickup on Thursday. Pricing is coming soon.</p>
+  <p class="lead">Online ordering is coming soon. You can browse the menu now. When it opens, orders will run Friday through the end of day Tuesday, with free pickup on Thursday. Pricing is coming soon.</p>
 </section>
 <section class="section" style="padding-top:20px">
   <div class="wrap narrow">
 
     <div class="notice" id="week-note" hidden role="status"></div>
-    <div class="notice" id="soon-note" hidden role="status"><strong>Online ordering opens soon.</strong> We're still getting this form ready, so it can't send requests yet. In the meantime, please get in touch directly: <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> or <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">@sydneybakesonthefarm</a>.</div>
+    <div class="notice" id="soon-note" role="status"><strong>Online ordering coming soon.</strong> You can browse the <a href="products.html">menu</a> now. To request cookies in the meantime, email <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> or message us on <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">Instagram</a> or <a href="https://www.facebook.com/sydneybakesonthefarm" rel="noopener">Facebook</a>.</div>
     <div class="notice ok" id="ok-note" hidden role="status"><strong>Thank you!</strong> We've got your request and will reply soon to confirm.<p class="ok-follow">Your order number is <strong id="ok-order-num"></strong>. You can check its status later in the <a href="https://app.sydneyonthefarm.ca/" rel="noopener">Sydney on the Farm Direct app</a>.</p></div>
     <div class="notice" id="fail-note" hidden role="alert"><strong>Sorry, that didn't go through.</strong> <span id="fail-msg"></span><span id="fail-fallback">Please try again in a moment, or contact us directly: <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a>. Your items are still here, so you can try again.</span></div>
 
-    <form id="order-form" novalidate>
+    <form id="order-form" hidden novalidate>
       <div class="form-card">
         <h2>1. What would you like?</h2>
         <p class="hint" style="margin:-6px 0 8px">Set a quantity for each item you want. Items you added on the Products page are filled in for you. Seasonal items may not always be available.</p>

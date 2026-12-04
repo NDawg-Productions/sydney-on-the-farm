@@ -90,7 +90,9 @@
   S.cartCount = function () { return S.getCart().reduce(function (n, l) { return n + (l.quantity || 0); }, 0); };
   S.updatePill = function () {
     var el = document.getElementById('cart-pill'); if (!el) return;
+    if (!CFG.ORDER_ENDPOINT) { el.classList.remove('show'); el.hidden = true; return; }
     var n = S.cartCount();
+    el.hidden = false;
     el.textContent = 'Your order request (' + n + ') →';
     el.classList.toggle('show', n > 0);
   };

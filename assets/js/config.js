@@ -2,7 +2,7 @@
  *
  * ORDER_ENDPOINT: the URL that receives order requests (POST, Content-Type text/plain, body = JSON string; see ORDER_PAYLOAD.md).
  * Leave it empty ('') until a backend is chosen. While it is empty the order form shows a friendly
- * "ordering opens soon" note and does NOT submit anything.
+ * "Online ordering coming soon" note, hides the form, and does NOT submit anything.
  * Examples once chosen: a Formspree endpoint, a Supabase Edge Function URL, a Zapier/Make webhook.
  */
 window.SOTF_CONFIG = {

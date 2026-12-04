@@ -1,5 +1,5 @@
 /* Order request form. Builds a clean JSON payload (see ORDER_PAYLOAD.md) and POSTs it to
-   window.SOTF_CONFIG.ORDER_ENDPOINT. If the endpoint is empty it shows an "ordering opens soon" note and sends nothing. */
+   window.SOTF_CONFIG.ORDER_ENDPOINT. If the endpoint is empty it shows an "Online ordering coming soon" note, hides the form and sends nothing. */
 (function () {
   var S = window.SOTF, CFG = window.SOTF_CONFIG || {};
   var form = document.getElementById('order-form'), linesEl = document.getElementById('order-lines');
@@ -52,7 +52,8 @@
   }
   setDateMin(); renderLocations(); syncMethod();
 
-  if (!CFG.ORDER_ENDPOINT) soon.hidden = false;
+  if (CFG.ORDER_ENDPOINT) { if (soon) soon.hidden = true; if (form) form.hidden = false; }
+  else { if (soon) soon.hidden = false; if (form) form.hidden = true; }
 
   function remainingFor(slug) {
     var left = ordering && ordering.remaining_dozens != null && !ordering.unlimited ? ordering.remaining_dozens : null;
