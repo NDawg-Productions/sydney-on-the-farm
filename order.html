@@ -29,7 +29,6 @@
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><symbol id="orn" viewBox="0 0 46 22"><path d="M23 4l5 7-5 7-5-7z" fill="currentColor"/><path d="M11 11c-3-4-1-7 2-8 1 3 0 6-2 8zm0 0c-3 4-1 7 2 8 1-3 0-6-2-8zM35 11c3-4 1-7-2-8-1 3 0 6 2 8zm0 0c3 4 1 7-2 8-1-3 0-6 2-8z" fill="#C9A67C"/></symbol></svg>
-<div class="draft-bar" role="note">First draft · text in <span class="ph">[square brackets]</span> is a placeholder that still needs real info</div>
 <header class="site-header">
   <div class="bar">
     <a class="brand" href="index.html" aria-label="Sydney on the Farm, home">
@@ -51,14 +50,15 @@
   <p class="script">let's talk treats</p>
   <h1>Order request</h1>
   <div class="orn" aria-hidden="true"><svg><use href="#orn"/></svg></div>
-  <p class="lead">Choose what you'd like and when you'd need it. This is a request, not a final order: we'll reply to confirm what's available, the price and how pickup or delivery will be arranged.</p>
+  <p class="lead">Choose what you'd like and when you'd need it. This is a request, not a final order: Sydney looks over every request and emails you to confirm. Orders open Friday and close at the end of the day Tuesday, with pickup on Thursday. Pricing is coming soon.</p>
 </section>
 <section class="section" style="padding-top:20px">
   <div class="wrap narrow">
 
-    <div class="notice" id="soon-note" hidden role="status"><strong>Online ordering opens soon.</strong> We're still getting this form ready, so it can't send requests yet. In the meantime, please get in touch directly: <span class="ph">[contact email]</span> or <span class="ph">[@instagram handle]</span>.</div>
+    <div class="notice" id="week-note" hidden role="status"></div>
+    <div class="notice" id="soon-note" hidden role="status"><strong>Online ordering opens soon.</strong> We're still getting this form ready, so it can't send requests yet. In the meantime, please get in touch directly: <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> or <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">@sydneybakesonthefarm</a>.</div>
     <div class="notice ok" id="ok-note" hidden role="status"><strong>Thank you!</strong> We've got your request and will reply soon to confirm.<p class="ok-follow">Your order number is <strong id="ok-order-num"></strong>. You can check its status later in the <a href="https://app.sydneyonthefarm.ca/" rel="noopener">Sydney on the Farm Direct app</a>.</p></div>
-    <div class="notice" id="fail-note" hidden role="alert"><strong>Sorry, that didn't go through.</strong> <span id="fail-msg"></span><span id="fail-fallback">Please try again in a moment, or contact us directly: <span class="ph">[contact email]</span>. Your items are still here, so you can try again.</span></div>
+    <div class="notice" id="fail-note" hidden role="alert"><strong>Sorry, that didn't go through.</strong> <span id="fail-msg"></span><span id="fail-fallback">Please try again in a moment, or contact us directly: <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a>. Your items are still here, so you can try again.</span></div>
 
     <form id="order-form" novalidate>
       <div class="form-card">
@@ -70,22 +70,28 @@
       </div>
 
       <div class="form-card">
-        <h2>2. When you need it</h2>
+        <h2>2. Pickup or delivery</h2>
         <div class="field">
-          <label for="pickup_date">Needed by</label>
+          <label for="pickup_date">Pickup / delivery date</label>
           <input type="date" id="pickup_date" name="pickup_date" required aria-describedby="pickup_date-hint pickup_date-err">
-          <p class="hint" id="pickup_date-hint">Please allow at least <span id="lead-days">3</span> days. Earliest: <span id="earliest-date"></span>. Orders are for Parkland County, near Devon, Alberta. We'll share the exact details once your order is confirmed. <span class="ph">[Confirm pickup days/times, notice needed, and delivery or market options]</span></p>
+          <p class="hint" id="pickup_date-hint">Pickup and delivery are on <span id="pickup-day-name">Thursday</span>s. Earliest: <span id="earliest-date"></span>.</p>
           <p class="err" id="pickup_date-err" role="alert"></p>
         </div>
         <fieldset class="field method-field">
           <legend>Pickup or delivery?</legend>
           <div class="method-opts">
-            <label class="method-opt"><input type="radio" name="method" value="pickup" checked><span>Pickup</span></label>
+            <label class="method-opt"><input type="radio" name="method" value="pickup" checked><span>Pickup (free)</span></label>
             <label class="method-opt"><input type="radio" name="method" value="delivery"><span>Delivery</span></label>
-            <label class="method-opt"><input type="radio" name="method" value="either"><span>Either</span></label>
           </div>
-          <p class="hint" id="method-hint">Delivery/pickup arranged with Sydney directly.</p>
         </fieldset>
+        <fieldset class="field method-field" id="location-field">
+          <legend>Pickup spot</legend>
+          <div class="method-opts" id="location-opts"></div>
+          <p class="err" id="location-err" role="alert"></p>
+        </fieldset>
+        <div class="field" id="delivery-note" hidden>
+          <p class="hint" id="method-hint"><strong>Delivery is for regular customers only</strong>, within Devon and Spruce Grove, on the route between the two towns, or in the Graminia area. Graminia is free. Devon or Spruce Grove is $10, free on orders over $50. Delivery pricing otherwise depends on distance. Please tell us your town or area in the notes box below, and Sydney will confirm delivery with you.</p>
+        </div>
       </div>
 
       <div class="form-card">
@@ -111,10 +117,10 @@
         <div class="field">
           <label for="allergy">Allergies or things we should avoid</label>
           <textarea id="allergy" name="allergy"></textarea>
-          <p class="hint">We bake in a home kitchen and can't promise any treat is free of an allergen. Please read our <a href="disclaimer.html">food information</a> and tell us here about any allergy. <span class="ph">[Allergen info to be confirmed]</span></p>
+          <p class="hint">Our kitchen handles wheat, milk, eggs, nuts and soy, and we can't promise any treat is free of an allergen. Please read our <a href="disclaimer.html">food information</a> and tell us here about any allergy.</p>
         </div>
         <div class="field">
-          <label for="notes">Anything else? <span class="muted small">(custom or themed requests, flavours, questions)</span></label>
+          <label for="notes">Anything else? <span class="muted small">(delivery area, questions)</span></label>
           <textarea id="notes" name="notes"></textarea>
         </div>
         <div class="field check">
@@ -124,7 +130,7 @@
         <div class="hp" aria-hidden="true"><label for="website">Leave this empty</label><input type="text" id="website" name="website" tabindex="-1" autocomplete="off"></div>
         <div class="form-actions">
           <button type="submit" class="btn" id="submit-btn">Send my order request</button>
-          <span class="small muted">No payment is taken on this page. <span class="ph">[Confirm how payment works]</span></span>
+          <span class="small muted">No payment is taken on this page. When Sydney confirms your order, she'll send payment details (Square).</span>
         </div>
       </div>
     </form>
@@ -136,7 +142,7 @@
   <picture><source type="image/webp" srcset="assets/img/badge-cream.webp"><img src="assets/img/badge-cream.png" alt="Sydney on the Farm badge" width="120" height="120" loading="lazy"></picture>
   <p class="foot-name">Sydney on the Farm</p>
   <p>Parkland County, near Devon, Alberta</p>
-  <p class="small"><span class="ph">[contact email]</span> · <span class="ph">[@instagram handle]</span></p>
+  <p class="small"><a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> · <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">@sydneybakesonthefarm</a> · <a href="https://www.facebook.com/sydneybakesonthefarm" rel="noopener">Facebook</a></p>
   <p class="foot-links small"><a href="products.html">Products</a> <a href="order.html">Order</a> <a href="disclaimer.html">Food information &amp; disclaimer</a></p>
   <p class="small"><a href="https://app.sydneyonthefarm.ca/" rel="noopener">Get the Sydney on the Farm Direct app</a></p>
   <p class="foot-legal">Prepared in a home kitchen that is not subject to inspection.<br>Not for resale.</p>

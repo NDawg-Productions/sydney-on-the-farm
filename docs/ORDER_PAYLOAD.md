@@ -17,14 +17,18 @@ Shared by the website (`order.html`) and the Sydney on the Farm Direct app. Keep
       "photo": "pops-rows",             // base name of assets/img/<photo>.webp + .jpg, or null (shows the badge placeholder)
       "photo_alt": "Alt text",          // optional
       "category": "baking",             // one of categories[].id
-      "price": null,                    // number (CAD) or null. null shows "[price TBD]". NEVER guess a price.
+      "price": null,                    // number (CAD) or null. null shows "Pricing coming soon". NEVER guess a price.
       "availability": "available",      // "available" | "seasonal" | "coming-soon" (coming-soon is not orderable)
       "options": [                      // optional sizes/variants. [] = just a quantity.
         { "id": "6-pack", "label": "6-pack", "price": null }   // option price falls back to product price when null
       ],
-      "unit": "[unit / pack size TBD]", // optional text shown next to the price when there are no options
-      "allergens": null,                // null = "[allergen info TBC]" placeholder, otherwise array of strings
-      "note": null                      // optional internal/placeholder note shown highlighted until resolved
+      "unit": "dozen",                  // optional text shown next to the price when there are no options
+      "allergens": null,                // null = the kitchen-wide allergen sentence is shown, otherwise array of strings
+      "note": null,                     // optional internal/placeholder note shown highlighted until resolved
+      "in_season": false,               // optional; a "seasonal" product is orderable only while this is true (missing = treated as true by the clients)
+      "dozens_per_unit": 1,             // optional; 1 = one quantity is a dozen toward the weekly cap. blank/0 = does not count
+      "min_qty": 0.5,                   // optional; smallest quantity (cookies by the dozen: 0.5)
+      "qty_step": 0.5                   // optional; only these steps are allowed (cookies: 0.5, 1, 1.5, 2 … dozen)
     }
   ]
 }
@@ -50,24 +54,25 @@ Headers: `Content-Type: text/plain;charset=utf-8`. The body is the JSON document
     "phone": null
   },
   "pickup": {
-    "requested_date": "2026-12-12",
-    "method": "pickup"
+    "requested_date": "2026-12-10",
+    "method": "pickup",
+    "location": "spruce-grove"
   },
   "items": [
     {
-      "product_id": "ginger-molasses-crinkle",
-      "name": "Ginger Molasses Crinkle cookies",
-      "option_id": "12-pack",
-      "option_label": "12-pack",
-      "quantity": 2,
+      "product_id": "chocolate-chip",
+      "name": "Chocolate Chip cookies",
+      "option_id": null,
+      "option_label": null,
+      "quantity": 0.5  /* or 1, 1.5, 2 … when qty_step is set */,
       "unit_price": null
     },
     {
-      "product_id": "hockey-pops",
-      "name": "Hockey Pops",
+      "product_id": "double-chocolate-chip",
+      "name": "Double Chocolate Chip cookies",
       "option_id": null,
       "option_label": null,
-      "quantity": 6,
+      "quantity": 1,
       "unit_price": null
     }
   ],
@@ -83,9 +88,10 @@ Field notes
 - `submitted_at`: ISO 8601, UTC (client clock). The backend should add its own received-at time and an order id.
 - `customer.email`: required (status emails go here). Strings are trimmed; empty becomes `null`.
 - `customer.phone`: optional. Strings are trimmed; empty becomes `null`.
-- `pickup.requested_date`: `YYYY-MM-DD`, today + `MIN_LEAD_DAYS` (default 3, same as the app) or later. A request, not a promise.
-- `pickup.method`: `"pickup"`, `"delivery"` or `"either"`. The form tells customers "Delivery/pickup arranged with Sydney directly." 
-- `items[]`: only lines with `quantity >= 1`. `product_id` = product `slug`. `name`, `option_label` and `unit_price` are snapshots at request time; trust `product_id`/`option_id` and re-price on the server. `unit_price` is `null` until prices are set.
+- `pickup.requested_date`: `YYYY-MM-DD`, today + `MIN_LEAD_DAYS` (now 0: no separate notice rule) or later, and it must fall on the Settings `PICKUP_DAY` (Thursday). A request, not a promise.
+- `pickup.method`: `"pickup"` or `"delivery"` (the backend also still accepts `"either"`). Pickup is free. Delivery is for regular customers only (Devon, Spruce Grove, the road between, or Graminia).
+- `pickup.location`: required when `method` is `"pickup"`: `"spruce-grove"` (Tri Leisure Centre, 1 to 2 pm) or `"devon"` (ice rink, 3:30 to 4:30 pm); `null` for delivery. The menu answer's `ordering.pickup_locations` lists the spots.
+- `items[]`: only lines with a quantity on the product's Min qty / Qty step grid (cookies: 0.5, 1, 1.5, … dozen; otherwise a whole number 1–99). `product_id` = product `slug`. `name`, `option_label` and `unit_price` are snapshots at request time; trust `product_id`/`option_id` and re-price on the server. `unit_price` is `null` until prices are set.
 - `notes`, `allergy_note`: strings or `null`.
 - `acknowledgements.home_kitchen_not_for_resale`: `true` if the customer ticked the box ("made in a home kitchen not subject to inspection, not for resale").
 - The honeypot field (`website`) is never sent; spam submissions are dropped in the browser.
@@ -99,7 +105,7 @@ Responses: the form reads the JSON body and treats the order as successful only 
 - Square Online / Shopify Starter: use their hosted checkout instead of this form, or a small webhook that creates a draft order from this payload.
 
 ## 4. Cart (browser only)
-`localStorage["sotf_order_cart_v1"]` = `[ { "product_id": "slug", "option_id": "6-pack" | null, "quantity": 2 } ]`. The Products page adds to it, the Order page reads it.
+`localStorage["sotf_order_cart_v1"]` = `[ { "product_id": "slug", "option_id": "6-pack" | null, "quantity": 0.5  /* or 1, 1.5, 2 … when qty_step is set */ } ]`. The Products page adds to it, the Order page reads it.
 
 
 ## Menu from the Sheet: `GET {ENDPOINT}?action=products`

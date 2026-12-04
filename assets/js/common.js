@@ -46,9 +46,9 @@
     im.removeAttribute('data-drive'); im.src = 'assets/img/badge-clean.svg'; im.style.objectFit = 'contain'; im.style.padding = '12%';
   }, true);
 
-  /* A price of null shows the placeholder; never invent a price. */
+  /* A price of null shows "Pricing coming soon"; never invent a price. */
   S.priceText = function (p) {
-    if (p == null || isNaN(p)) return '<span class="ph">' + S.esc(CFG.PRICE_PLACEHOLDER || '[price TBD]') + '</span>';
+    if (p == null || isNaN(p)) return '<span class="price-soon">' + S.esc(CFG.PRICE_PLACEHOLDER || 'Pricing coming soon') + '</span>';
     return '$' + Number(p).toFixed(2);
   };
 
@@ -66,7 +66,13 @@
     return S.picture(p.photo, p.photo_alt || p.name);
   };
 
+  /* Orderable = Available, or Seasonal and switched on ("in_season" from the Sheet; a menu without the flag counts as on). */
+  S.isOrderable = function (p) { return !!p && (p.availability === 'available' || (p.availability === 'seasonal' && p.in_season !== false)); };
   S.availLabel = { 'available': 'Available now', 'seasonal': 'Seasonal', 'coming-soon': 'Coming soon' };
+  S.availText = function (p) {
+    if (p.availability === 'seasonal' && !S.isOrderable(p)) return 'Seasonal · not available right now';
+    return S.availLabel[p.availability] || p.availability;
+  };
   S.availClass = { 'available': '', 'seasonal': 'badge-seasonal', 'coming-soon': 'badge-soon' };
 
   /* cart: array of { product_id, option_id|null, quantity } */
@@ -89,4 +95,52 @@
     el.classList.toggle('show', n > 0);
   };
   document.addEventListener('DOMContentLoaded', S.updatePill);
+
+  S.roundQty = function (n) { return Math.round(Number(n) * 10000) / 10000; };
+  S.minQty = function (p) { if (!p) return 1; if (p.min_qty != null && p.min_qty > 0) return p.min_qty; if (p.qty_step != null && p.qty_step > 0) return p.qty_step; return 1; };
+  S.qtyStep = function (p) { return (p && p.qty_step != null && p.qty_step > 0) ? p.qty_step : null; };
+  S.usesQtyStep = function (p) { return !!S.qtyStep(p); };
+  S.lineDozens = function (p, opt, qty) {
+    var per = opt && opt.dozens_per_unit != null && opt.dozens_per_unit !== 0 ? opt.dozens_per_unit : (p && p.dozens_per_unit);
+    if (per == null || per === 0) return 0;
+    return S.roundQty(qty * per);
+  };
+  S.formatDozens = function (n) { var x = S.roundQty(n); return (Math.round(x * 100) / 100) + ' dozen'; };
+  S.qtyLabel = function (q, p) {
+    if (p && p.dozens_per_unit === 1) {
+      var cookies = S.roundQty(q * 12);
+      if (q === 0.5) return '½ dozen (6 cookies)';
+      if (q === 1) return '1 dozen (12 cookies)';
+      return q + ' dozen (' + cookies + ' cookies)';
+    }
+    return String(q);
+  };
+  S.snapQtyDown = function (raw, p) {
+    var step = S.qtyStep(p), min = S.minQty(p);
+    if (!(raw > 0)) return 0;
+    if (!step) { var n = Math.floor(raw); return n >= min ? Math.min(99, n) : 0; }
+    if (raw + 1e-9 < min) return 0;
+    var k = Math.floor((raw - min + 1e-9) / step);
+    return Math.min(99, S.roundQty(min + k * step));
+  };
+  S.maxQtyForRemaining = function (p, opt, remaining) {
+    var per = opt && opt.dozens_per_unit != null && opt.dozens_per_unit !== 0 ? opt.dozens_per_unit : (p && p.dozens_per_unit);
+    if (per == null || per === 0 || remaining == null) return 99;
+    if (!(remaining > 0)) return 0;
+    return S.snapQtyDown(remaining / per, p);
+  };
+  S.qtyChoices = function (p, opt, remaining) {
+    var step = S.qtyStep(p), min = S.minQty(p), max = S.maxQtyForRemaining(p, opt, remaining);
+    if (!step) return null;
+    var out = [];
+    for (var q = min; q <= max + 1e-9; q = S.roundQty(q + step)) out.push(q);
+    return out;
+  };
+  S.orderingBannerClass = function (o) {
+    if (!o) return '';
+    if (o.paused || !o.in_window) return 'notice';
+    if (o.sold_out) return 'notice';
+    return 'notice ok';
+  };
+
 })();

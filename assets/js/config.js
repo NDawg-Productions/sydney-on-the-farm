@@ -14,10 +14,22 @@ window.SOTF_CONFIG = {
   ORDER_HEADERS: {},
   // Where product data lives (relative path keeps GitHub Pages sub-paths working).
   PRODUCTS_URL: 'assets/data/products.json',
-  PRICE_PLACEHOLDER: '[price TBD]',
+  // Shown wherever a price is blank. Prices are not set yet: never invent one.
+  PRICE_PLACEHOLDER: 'Pricing coming soon',
   SOURCE: 'sydneyonthefarm.ca',
 
-  // Earliest "needed by" date = today + this many days (same as the app).
-  MIN_LEAD_DAYS: 3
+  // Earliest "needed by" date = today + this many days (same as the app). 0: the Friday to Tuesday order window and the
+  // Thursday pickup day already set the timing, so there is no separate "days' notice" rule.
+  MIN_LEAD_DAYS: 0,
+
+  // Contact + social. The customer email is hi@sydneyonthefarm.ca everywhere.
+  CONTACT_EMAIL: 'hi@sydneyonthefarm.ca',
+
+  // Pickup spots (Thursdays, free). The live Sheet sends the same list in its menu answer; this copy is the fallback.
+  PICKUP_DAY: 'Thursday',
+  PICKUP_LOCATIONS: [
+    { id: 'spruce-grove', label: 'Spruce Grove: Tri Leisure Centre', times: '1 to 2 pm' },
+    { id: 'devon', label: 'Devon: ice rink', times: '3:30 to 4:30 pm' }
+  ]
 };
 var ORDER_ENDPOINT = window.SOTF_CONFIG.ORDER_ENDPOINT; /* convenience alias */

@@ -4,8 +4,8 @@
   var S = window.SOTF, CFG = window.SOTF_CONFIG || {};
   var form = document.getElementById('order-form'), linesEl = document.getElementById('order-lines');
   var soon = document.getElementById('soon-note'), ok = document.getElementById('ok-note'), fail = document.getElementById('fail-note');
-  var products = [], byId = {};
-  var LEAD = Number(CFG.MIN_LEAD_DAYS); if (!(LEAD >= 0)) LEAD = 3;
+  var products = [], byId = {}, ordering = null;
+  var LEAD = Number(CFG.MIN_LEAD_DAYS); if (!(LEAD >= 0)) LEAD = 0;
 
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
@@ -17,45 +17,108 @@
     return d.toLocaleDateString('en-CA', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' });
   }
 
-  /* needed-by date: today + MIN_LEAD_DAYS (default 3), same as the app */
+  /* date: today + MIN_LEAD_DAYS (default 0), moved forward to the pickup weekday (Thursday), same as the app */
+  function pickupDay() { return (ordering && ordering.pickup_day) || CFG.PICKUP_DAY || ''; }
+  function locations() { return (ordering && ordering.pickup_locations && ordering.pickup_locations.length) ? ordering.pickup_locations : (CFG.PICKUP_LOCATIONS || []); }
   var d = document.getElementById('pickup_date');
+  function nextPickupOnOrAfter(iso, weekdayName) {
+    var names = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+    var want = names.indexOf(weekdayName);
+    if (want < 0) return iso;
+    var p = iso.split('-'), dt = new Date(Number(p[0]), Number(p[1]) - 1, Number(p[2]));
+    var ahead = (want - dt.getDay() + 7) % 7;
+    dt.setDate(dt.getDate() + ahead);
+    return ymd(dt);
+  }
   function setDateMin() {
     var min = minNeededBy();
+    if (pickupDay()) min = nextPickupOnOrAfter(min, pickupDay());
     d.min = min;
-    var leadEl = document.getElementById('lead-days'); if (leadEl) leadEl.textContent = String(LEAD);
+    if (pickupDay()) { d.step = '7'; if (!d.value || d.value < min) d.value = min; }
     var early = document.getElementById('earliest-date'); if (early) early.textContent = niceDate(min);
+    var dn = document.getElementById('pickup-day-name'); if (dn && pickupDay()) dn.textContent = pickupDay();
   }
-  setDateMin();
+  function renderLocations() {
+    var box = document.getElementById('location-opts'); if (!box) return;
+    var keep = (form.querySelector('[name="location"]:checked') || {}).value;
+    box.innerHTML = locations().map(function (l) {
+      return '<label class="method-opt"><input type="radio" name="location" value="' + S.esc(l.id) + '"' + (keep === l.id ? ' checked' : '') + '><span>' + S.esc(l.label) + '<br><span class="small muted">' + S.esc(pickupDay() ? pickupDay() + 's, ' : '') + S.esc(l.times || '') + '</span></span></label>';
+    }).join('');
+  }
+  function syncMethod() {
+    var m = chosenMethod(), lf = document.getElementById('location-field'), dn = document.getElementById('delivery-note');
+    if (lf) lf.hidden = m !== 'pickup';
+    if (dn) dn.hidden = m !== 'delivery';
+  }
+  setDateMin(); renderLocations(); syncMethod();
 
   if (!CFG.ORDER_ENDPOINT) soon.hidden = false;
 
+  function remainingFor(slug) {
+    var left = ordering && ordering.remaining_dozens != null && !ordering.unlimited ? ordering.remaining_dozens : null;
+    if (left == null) return null;
+    var used = 0;
+    Array.prototype.forEach.call(linesEl.querySelectorAll('[data-q]'), function (inp) {
+      if (inp.getAttribute('data-q') === slug) return;
+      var q = parseFloat(inp.value); if (!(q > 0)) return;
+      var p = byId[inp.getAttribute('data-q')]; if (!p) return;
+      used += S.lineDozens(p, null, q);
+    });
+    return S.roundQty(left - used);
+  }
   function lineHtml(p, cartLine) {
     var qty = cartLine ? cartLine.quantity : 0;
+    var seas = p.availability === 'seasonal' ? ' <span class="badge badge-seasonal">Seasonal</span>' : '';   /* only shown while the season is on */
+    var stepped = S.usesQtyStep(p);
     var opt = '';
-    if (p.options && p.options.length) {
+    if (!stepped && p.options && p.options.length) {
       opt = '<select aria-label="Size for ' + S.esc(p.name) + '" data-opt="' + S.esc(p.slug) + '">' +
         p.options.map(function (o) { return '<option value="' + S.esc(o.id) + '"' + (cartLine && cartLine.option_id === o.id ? ' selected' : '') + '>' + S.esc(o.label) + '</option>'; }).join('') + '</select>';
     }
-    var seas = p.availability === 'seasonal' ? ' <span class="badge badge-seasonal">Seasonal</span>' : '';
-    var price = (p.options && p.options.length) ? S.priceText(p.options[0].price != null ? p.options[0].price : p.price) : S.priceText(p.price);
+    var price = (!stepped && p.options && p.options.length) ? S.priceText(p.options[0].price != null ? p.options[0].price : p.price) : S.priceText(p.price);
+    var qtyCtrl, left = remainingFor(p.slug);
+    if (stepped) {
+      var choices = S.qtyChoices(p, null, left), label = S.usesQtyStep(p) && p.dozens_per_unit === 1 ? 'Amount' : 'Qty';
+      if (qty && choices && choices.indexOf(S.roundQty(qty)) < 0) {
+        if (choices.length && qty > choices[choices.length - 1]) qty = choices[choices.length - 1];
+        else qty = 0;
+      }
+      qtyCtrl = '<label class="small" style="margin:0" for="q-' + S.esc(p.slug) + '">' + label + '</label>' +
+        '<select id="q-' + S.esc(p.slug) + '" data-q="' + S.esc(p.slug) + '" aria-label="Amount of ' + S.esc(p.name) + '">' +
+        '<option value="0"' + (!qty ? ' selected' : '') + '>None</option>' +
+        (choices || []).map(function (q) { return '<option value="' + q + '"' + (S.roundQty(qty) === q ? ' selected' : '') + '>' + S.esc(S.qtyLabel(q, p)) + '</option>'; }).join('') +
+        '</select>' + (choices && !choices.length ? '<span class="small muted">Not enough of this week\u2019s quota left for this item.</span>' : '');
+    } else {
+      var max = left == null ? 99 : S.maxQtyForRemaining(p, null, left);
+      qtyCtrl = '<label class="small" style="margin:0" for="q-' + S.esc(p.slug) + '">Qty</label>' +
+        '<input type="number" min="0" max="' + max + '" step="1" inputmode="numeric" id="q-' + S.esc(p.slug) + '" data-q="' + S.esc(p.slug) + '" value="' + qty + '">';
+    }
     return '<li class="order-line"><div><div class="nm">' + S.esc(p.name) + seas + '</div><div class="sub">' + price + '</div></div>' +
-      '<div class="ctrls">' + opt + '<label class="small" style="margin:0" for="q-' + S.esc(p.slug) + '">Qty</label>' +
-      '<input type="number" min="0" max="99" step="1" inputmode="numeric" id="q-' + S.esc(p.slug) + '" data-q="' + S.esc(p.slug) + '" value="' + qty + '"></div></li>';
+      '<div class="ctrls">' + opt + qtyCtrl + '</div></li>';
   }
 
-  function render() {
-    var cart = S.getCart();
-    var orderable = products.filter(function (p) { return p.availability !== 'coming-soon'; });
+  function currentLine(p) {
+    var inp = document.getElementById('q-' + p.slug);
+    var q = inp ? parseFloat(inp.value) : 0;
+    var sel = linesEl.querySelector('[data-opt="' + p.slug + '"]');
+    return { product_id: p.slug, option_id: sel ? sel.value : null, quantity: q > 0 ? q : 0 };
+  }
+  function render(keep) {
+    var cart = keep ? products.filter(S.isOrderable).map(currentLine).filter(function (l) { return l.quantity > 0; }) : S.getCart();
+    var orderable = products.filter(S.isOrderable);
+    var focusId = document.activeElement && document.activeElement.id;
     linesEl.innerHTML = orderable.map(function (p) {
       var cl = cart.filter(function (l) { return l.product_id === p.slug; })[0];
       return lineHtml(p, cl);
     }).join('');
+    if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();
   }
+  linesEl.addEventListener('change', function (e) { if (e.target && e.target.getAttribute('data-q')) render(true); });
 
   function collectItems() {
     var items = [];
     Array.prototype.forEach.call(linesEl.querySelectorAll('[data-q]'), function (inp) {
-      var q = parseInt(inp.value, 10); if (!q || q < 1) return;
+      var q = parseFloat(inp.value); if (!q || q <= 0) return;
       var slug = inp.getAttribute('data-q'), p = byId[slug], sel = linesEl.querySelector('[data-opt="' + slug + '"]');
       var opt = null;
       if (sel) { opt = (p.options || []).filter(function (o) { return o.id === sel.value; })[0] || null; }
@@ -69,6 +132,7 @@
 
   function val(id) { return (document.getElementById(id).value || '').trim(); }
   function setErr(id, msg) { var el = document.getElementById(id + '-err'); if (el) el.textContent = msg || ''; }
+  function chosenLocation() { var el = form.querySelector('[name="location"]:checked'); return el && el.value ? el.value : ''; }
   function chosenMethod() {
     var el = form.querySelector('[name="method"]:checked');
     return el && el.value ? el.value : 'pickup';
@@ -82,9 +146,14 @@
     var em = val('email');
     if (!em) { setErr('email', 'Please give us an email so we can send your order updates.'); good = false; }
     else if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)) { setErr('email', 'That email address doesn\'t look right.'); good = false; }
+    setErr('location', '');
     var date = val('pickup_date'), min = minNeededBy();
     if (!date) { setErr('pickup_date', 'Please choose the date you need your order.'); good = false; }
-    else if (date < min) { setErr('pickup_date', 'Please choose ' + niceDate(min) + ' or later (' + LEAD + ' days\' notice).'); good = false; }
+    else if (date < min) { setErr('pickup_date', 'Please choose ' + niceDate(min) + ' or later.'); good = false; }
+    else if (pickupDay() && new Date(date + 'T12:00:00').getDay() !== ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'].indexOf(pickupDay())) {
+      setErr('pickup_date', 'Pickup and delivery are on ' + pickupDay() + 's. Please choose ' + niceDate(nextPickupOnOrAfter(date, pickupDay())) + ' or another ' + pickupDay() + '.'); good = false;
+    }
+    if (chosenMethod() === 'pickup' && !chosenLocation()) { setErr('location', 'Please choose a pickup spot.'); good = false; }
     return good;
   }
 
@@ -105,7 +174,7 @@
       submitted_at: new Date().toISOString(),
       source: CFG.SOURCE || 'sydneyonthefarm.ca',
       customer: { name: val('name'), email: val('email') || null, phone: val('phone') || null },
-      pickup: { requested_date: val('pickup_date'), method: chosenMethod() },
+      pickup: { requested_date: val('pickup_date'), method: chosenMethod(), location: chosenMethod() === 'pickup' ? chosenLocation() : null },
       items: items,
       notes: val('notes') || null,
       allergy_note: val('allergy') || null,
@@ -144,6 +213,11 @@
     var items = collectItems();
     if (!validate(items)) { var first = form.querySelector('.err:not(:empty)'); if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     if (document.getElementById('website').value) return; /* honeypot */
+    if (ordering && ordering.open === false) {
+      applyOrdering();
+      var week = document.getElementById('week-note'); if (week) week.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      return;
+    }
     if (!CFG.ORDER_ENDPOINT) {            /* no backend yet: friendly note, nothing is sent */
       soon.hidden = false; soon.scrollIntoView({ behavior: 'smooth', block: 'center' }); return;
     }
@@ -168,7 +242,7 @@
         var id = data.order_id || body.order_id;
         S.setCart([]);
         form.reset();
-        setDateMin();
+        setDateMin(); renderLocations(); syncMethod();
         render();
         showOk(id);
       })
@@ -178,10 +252,24 @@
       .then(function () { btn.disabled = false; btn.textContent = 'Send my order request'; });
   });
 
+  form.addEventListener('change', function (e) { if (e.target && e.target.name === 'method') syncMethod(); });
   document.getElementById('clear-btn').addEventListener('click', function () { S.setCart([]); render(); });
 
+  function applyOrdering() {
+    var week = document.getElementById('week-note');
+    var btn = document.getElementById('submit-btn');
+    if (week && ordering) {
+      week.hidden = false;
+      week.className = S.orderingBannerClass(ordering);
+      week.innerHTML = '<strong>' + S.esc(ordering.message_short) + '</strong> ' + S.esc(ordering.message);
+    }
+    var closed = !!(ordering && ordering.open === false);
+    if (btn) { btn.disabled = closed; if (closed) btn.textContent = ordering.sold_out ? 'Sold out this week' : (ordering.message_short || 'Orders closed'); else btn.textContent = 'Send my order request'; }
+    setDateMin();
+  }
   S.loadProducts().then(function (data) {
-    products = data.products; products.forEach(function (p) { byId[p.slug] = p; }); render();
+    products = data.products; products.forEach(function (p) { byId[p.slug] = p; }); ordering = data.ordering || null;
+    applyOrdering(); renderLocations(); syncMethod(); render();
   }).catch(function () {
     linesEl.innerHTML = '<li class="notice">We couldn\'t load the product list. Please refresh the page, or tell us what you\'d like in the notes box below.</li>';
   });
