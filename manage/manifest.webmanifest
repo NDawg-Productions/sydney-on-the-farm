@@ -3,7 +3,7 @@
   "short_name": "Kitchen",
   "description": "Private order and baking management for Sydney on the Farm.",
   "id": "/manage/",
-  "start_url": "/manage/#/today",
+  "start_url": "/manage/",
   "scope": "/manage/",
   "display": "standalone",
   "orientation": "any",

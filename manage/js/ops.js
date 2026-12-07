@@ -58,6 +58,22 @@ export const locText = (o, snap) => {
   return sp ? `${sp.label}, ${sp.times}` : (o.pickup_location || 'Pickup (spot not chosen)');
 };
 
+
+/* Square fees come from the Sheet (filled in from Square, never estimated). Cash / e-transfer / open-link payments have no fee. */
+function isSquarePaid_(o) { return o && o.paid && String(o.payment_method || '').toLowerCase() === 'square'; }
+function hasSquareFee_(o) { return o && o.square_fee != null && o.square_fee !== ''; }
+export function squareFeeTotals_(paidOrders) {
+  const list = paidOrders || [];
+  const fees = round2(list.reduce((n, o) => n + (hasSquareFee_(o) ? Number(o.square_fee) || 0 : 0), 0));
+  const pending = list.filter(o => isSquarePaid_(o) && !hasSquareFee_(o)).length;
+  const take_home = round2(list.reduce((n, o) => {
+    if (hasSquareFee_(o) && o.square_net != null && o.square_net !== '') return n + (Number(o.square_net) || 0);
+    if (isSquarePaid_(o) && !hasSquareFee_(o)) return n;          // don't guess; leave it out of take-home until Square reports the fee
+    return n + (o.total || 0);                                   // cash / e-transfer / other: the full amount is take-home
+  }, 0));
+  return { fees, take_home, fee_pending: pending };
+}
+
 export function dashboard(snap, week) {
   const all = ordersForWeek(snap, week), live = all.filter(isLive), active = all.filter(isActive);
   const byStage = {}; all.forEach(o => { byStage[o.stage] = (byStage[o.stage] || 0) + 1; });
@@ -70,7 +86,7 @@ export function dashboard(snap, week) {
   return {
     week, days: w, isCurrent, counts: byStage, total: all.length, live: live.length,
     dozens: { used, quota, left: quota ? Math.max(0, round2(quota - used)) : null, custom: round2(custom.reduce((n, o) => n + (o.dozens || 0), 0)), all: round2(live.reduce((n, o) => n + (o.dozens || 0), 0)) },
-    revenue: { ordered: sum(live), confirmed: sum(active), paid: sum(active.filter(o => o.paid)), unpriced: live.filter(o => o.total == null).length },
+    revenue: Object.assign({ ordered: sum(live), confirmed: sum(active), paid: sum(active.filter(o => o.paid)), unpriced: live.filter(o => o.total == null).length }, squareFeeTotals_(active.filter(o => o.paid))),
     alerts: {
       // Custom requests can be for any upcoming week, so the review queue looks at every week from today on.
       review: (snap.orders || []).filter(o => isReview(o) && (!o.needed_by || o.needed_by >= (snap.today || ''))).sort((a, b) => String(a.received_at).localeCompare(String(b.received_at))),
@@ -131,15 +147,16 @@ export function sales(snap) {
   const map = new Map();
   (snap.orders || []).forEach(o => {
     if (!o.week) return;
-    if (!map.has(o.week)) map.set(o.week, { week: o.week, orders: 0, dozens: 0, ordered: 0, confirmed: 0, paid: 0, declined: 0 });
+    if (!map.has(o.week)) map.set(o.week, { week: o.week, orders: 0, dozens: 0, ordered: 0, confirmed: 0, paid: 0, declined: 0, fees: 0, take_home: 0, fee_pending: 0, _paid: [] });
     const w = map.get(o.week);
     if (!isLive(o)) { w.declined++; return; }
     w.orders++; w.dozens = round2(w.dozens + (o.dozens || 0)); w.ordered = round2(w.ordered + (o.total || 0));
     if (isActive(o)) w.confirmed = round2(w.confirmed + (o.total || 0));
-    if (isActive(o) && o.paid) w.paid = round2(w.paid + (o.total || 0));
+    if (isActive(o) && o.paid) { w.paid = round2(w.paid + (o.total || 0)); w._paid.push(o); }
   });
   const weeks = [...map.values()].sort((a, b) => b.week.localeCompare(a.week));
-  const tot = weeks.reduce((t, w) => ({ orders: t.orders + w.orders, dozens: round2(t.dozens + w.dozens), confirmed: round2(t.confirmed + w.confirmed), paid: round2(t.paid + w.paid) }), { orders: 0, dozens: 0, confirmed: 0, paid: 0 });
+  weeks.forEach(w => { const f = squareFeeTotals_(w._paid); w.fees = f.fees; w.take_home = f.take_home; w.fee_pending = f.fee_pending; delete w._paid; });
+  const tot = weeks.reduce((t, w) => ({ orders: t.orders + w.orders, dozens: round2(t.dozens + w.dozens), confirmed: round2(t.confirmed + w.confirmed), paid: round2(t.paid + w.paid), fees: round2(t.fees + w.fees), take_home: round2(t.take_home + w.take_home), fee_pending: t.fee_pending + w.fee_pending }), { orders: 0, dozens: 0, confirmed: 0, paid: 0, fees: 0, take_home: 0, fee_pending: 0 });
   return { weeks, totals: tot, max: Math.max(1, ...weeks.map(w => w.confirmed)) };
 }
 

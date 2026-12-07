@@ -142,6 +142,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--olive);outline:none;b
 .facts{display:grid;grid-template-columns:1fr 1fr;gap:.6rem 1rem;margin:0 0 1rem}.facts dt{font-size:.75rem;font-weight:800;color:var(--olive-t);text-transform:uppercase;letter-spacing:.06em}.facts dd{margin:0}.break{word-break:break-all}
 .items{width:100%;border-collapse:collapse}.items td{padding:.45rem 0;border-bottom:1px solid var(--line);vertical-align:top}.items td+td{padding-left:.5rem}.items .amt{text-align:right;white-space:nowrap}.items tfoot td{border:0;padding-top:.6rem}
 .paidline{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.6rem;flex-wrap:wrap}
+.feeline{width:100%;margin:.35rem 0 0;font-size:.9rem;color:var(--olive-t);line-height:1.4}
+.feeline.muted{color:var(--muted)}
+.sales-fees{margin:.15rem 0 1rem}
 .more-actions select{margin-bottom:.6rem}
 .field{display:flex;flex-direction:column;gap:.25rem;font-weight:700;font-size:.9rem}.field>span{color:var(--ink)}
 form .field{margin-bottom:.6rem}
@@ -225,6 +228,10 @@ fieldset{border:0;padding:0;margin:0}legend{font-weight:800;margin-bottom:.3rem}
 .pair-card{width:100%;max-width:420px;background:var(--paper);border:1px solid var(--line);border-radius:24px;padding:1.6rem 1.3rem;box-shadow:var(--shadow);text-align:center}
 .pair-badge{margin:0 auto .6rem;display:block}.pair-card h1{font-size:1.8rem}.pair-card form{text-align:left;margin:1rem 0}
 input.big{font-size:1.4rem;text-align:center;text-transform:uppercase}
+.install-steps{text-align:left;margin:1rem 0 .4rem;padding-left:1.25rem;line-height:1.45}
+.install-steps li{margin:0 0 .55rem}
+.pair-code-show{font-size:1.85rem;letter-spacing:.12em;font-weight:800;color:var(--red-t);margin:1rem 0 .6rem;padding:.7rem .5rem;background:var(--cream);border-radius:14px;border:1px dashed var(--nude)}
+.pair-anyway{display:inline-block;margin-top:.2rem;font-size:.85rem;font-weight:700;color:var(--muted)}
 
 @media print{
   .tabs,.rail,.vtools,.weekbar button,.banner,.toggle,.btn,.iconbtn{display:none!important}

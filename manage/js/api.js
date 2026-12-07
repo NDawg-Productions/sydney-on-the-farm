@@ -2,7 +2,7 @@
  * device's token. Offline: the last snapshot is kept on the device, and changes wait in a queue until the connection is back. */
 import { CONFIG } from './config.js';
 import { applyLocal } from './ops.js';
-const K = { token: 'sk_token', dev: 'sk_device', snap: 'sk_snapshot', snapAt: 'sk_snapshot_at', queue: 'sk_queue' };
+const K = { token: 'sk_token', dev: 'sk_device', snap: 'sk_snapshot', snapAt: 'sk_snapshot_at', queue: 'sk_queue', cid: 'sk_client' };
 const ls = window.localStorage;
 const read = (k, d) => { try { const v = ls.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { ls.setItem(k, JSON.stringify(v)); } catch { /* storage full or private mode */ } };
@@ -11,6 +11,8 @@ export const auth = {
   token: () => read(K.token, ''),
   device: () => read(K.dev, null),
   save(token, device) { write(K.token, token); write(K.dev, device); },
+  setUser(name) { const d = read(K.dev, null); if (d && name && d.user !== name) write(K.dev, Object.assign({}, d, { user: name })); },
+  user: () => (read(K.dev, null) || {}).user || '',
   clear() { [K.token, K.dev, K.snap, K.snapAt, K.queue].forEach(k => ls.removeItem(k)); }
 };
 export const cache = {
@@ -20,6 +22,8 @@ export const cache = {
 export const queue = { list: () => read(K.queue, []), set: q => write(K.queue, q) };
 
 export class ApiError extends Error { constructor(msg, code) { super(msg); this.code = code; } }
+/* A random id this device keeps, so the order system can slow down wrong guesses from one device. It is not a secret and not a login. */
+const clientId = () => { let c = read(K.cid, ''); if (!c) { c = uid(); write(K.cid, c); } return c; };
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
 
 async function post(body, timeoutMs = 30000) {
@@ -39,8 +43,8 @@ function check(r) {
 }
 
 export async function pair(code, deviceName) {
-  const r = check(await post({ action: 'manage', op: 'pair', code, device_name: deviceName }));
-  auth.save(r.token, { id: r.device_id, name: r.device_name, paired: new Date().toISOString() });
+  const r = check(await post({ action: 'manage', op: 'pair', code, device_name: deviceName, client: clientId() }));
+  auth.save(r.token, { id: r.device_id, name: r.device_name, paired: new Date().toISOString(), user: r.user && r.user.name || '' });
   return r;
 }
 export async function call(op, args = {}, mid) {
