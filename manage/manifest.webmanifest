@@ -1,6 +1,6 @@
 {
-  "name": "Sydney’s Kitchen",
-  "short_name": "Kitchen",
+  "name": "On the Farm Management",
+  "short_name": "On the Farm",
   "description": "Private order and baking management for Sydney on the Farm.",
   "id": "/manage/",
   "start_url": "/manage/",

@@ -1,4 +1,4 @@
-/* Sydney's Kitchen: Books, desktop web layout (windows 1024px and wider).
+/* On the Farm Management: Books, desktop web layout (windows 1024px and wider).
  * Sidebar, KPI row, 12-month chart, and real tables (sortable, filterable, searchable, bulk review, inline category,
  * receipt side panel). Phones keep the layouts in books.js. Nothing here talks to the server except through books.js. */
 import * as B from './books.js';
@@ -13,7 +13,7 @@ export function railHtml(only) {
   const here = (C().S.view || '') + (C().S.arg ? '/' + C().S.arg.split('/')[0] : ''), on = h => here === h || (h === 'books/expenses' && here === 'books/expense') || (h === 'books' && here === 'books/new');
   const items = B.BOOKS_NAV.filter(([h]) => h !== 'books/history' || p.review);
   return `<div class="rail-brand"><img src="icons/badge.svg" alt="" width="44" height="44"><div><b>Sydney’s Books</b><span>Sydney on the Farm</span></div></div>
-    ${only ? '' : `<a class="rail-back" href="#/today">${ic('back')}<span>Back to the kitchen</span></a>`}
+    ${only ? '' : `<a class="rail-back" href="#/today">${ic('back')}<span>Back to management</span></a>`}
     <nav aria-label="Books sections">${items.map(([h, t, i]) => `<a href="#/${h}" class="${on(h) ? 'on' : ''}" ${on(h) ? 'aria-current="page"' : ''}>${ic(i)}<span>${t}</span>${h === 'books/review' && todo ? `<b class="count" aria-label="${todo} to review">${todo}</b>` : ''}</a>`).join('')}</nav>
     <div class="rail-me"><b>${esc(me)}</b><span>${esc(B.roleName(snap.me.role || ''))}</span></div>`;
 }

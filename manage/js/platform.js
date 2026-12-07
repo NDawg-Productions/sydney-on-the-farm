@@ -1,4 +1,4 @@
-/* Sydney's Kitchen 1.1: Weeks, Products (with photos), Specials, Recipes (with file upload) and Batches. */
+/* On the Farm Management 1.1: Weeks, Products (with photos), Specials, Recipes (with file upload) and Batches. */
 import * as B from './batches.js';
 let C = null;                        // shared helpers from app.js: S, api, O, icon, header, weekBar, run, toast, openSheet, closeSheet, render, go, wide
 export function init(ctx) { C = ctx; }

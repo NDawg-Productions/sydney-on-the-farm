@@ -1,4 +1,4 @@
-/* Sydney's Kitchen: Books (bookkeeping). Expenses first: snap a receipt, check what was read, save.
+/* On the Farm Management: Books (bookkeeping). Expenses first: snap a receipt, check what was read, save.
  * Income comes from the orders (Square). Tara (Accountant) reviews, locks months and exports. */
 import { compressImage } from './platform.js';
 import * as DK from './books-desk.js';
@@ -249,7 +249,7 @@ function yearEnd() {
   const d = D(), r = d.report, t = r.t2125, p = perms(), L = (line, name, amt, note) => `<tr><td class="mono">${line}</td><td>${esc(name)}${note ? `<small>${esc(note)}</small>` : ''}</td><td class="num">${amt == null ? '<span class="muted">—</span>' : money(amt)}</td></tr>`;
   return C.header('Year-end summary', String(d.year), { back: back(), tools: `${yearPicker()}<button class="iconbtn" data-bk="print" aria-label="Print">${ic('print')}</button>` }) + `
   <article class="card bk-ye">
-    <header class="bk-ye-h"><img src="icons/badge.svg" alt="" width="56" height="56"><div><h2>Sydney on the Farm · ${d.year}</h2><p class="small">Year-end summary laid out around CRA form <b>T2125</b>, Statement of Business or Professional Activities (2025 form lines). Made ${esc(new Date().toLocaleDateString('en-CA'))} from Sydney’s Kitchen.</p></div></header>
+    <header class="bk-ye-h"><img src="icons/badge.svg" alt="" width="56" height="56"><div><h2>Sydney on the Farm · ${d.year}</h2><p class="small">Year-end summary laid out around CRA form <b>T2125</b>, Statement of Business or Professional Activities (2025 form lines). Made ${esc(new Date().toLocaleDateString('en-CA'))} from On the Farm Management.</p></div></header>
     ${r.ytd.needs_review ? `<p class="note warn">${r.ytd.needs_review} entr${r.ytd.needs_review > 1 ? 'ies are' : 'y is'} not reviewed yet.</p>` : ''}
     <div class="bk-ye-grid"><section class="bk-ye-s inc"><h3>Part 3C · Income</h3><table class="bk-t"><tbody>
       ${L('8000', 'Adjusted gross sales', t.l8000, 'Paid orders ' + money(r.ytd.orders) + ' + cash/market sales ' + money(r.ytd.manual_sales) + (r.gst_registered ? ', less GST collected' : ''))}

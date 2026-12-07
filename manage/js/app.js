@@ -1,4 +1,4 @@
-/* Sydney's Kitchen: the private management app for Sydney on the Farm. */
+/* On the Farm Management: the private management app for Sydney on the Farm. */
 import { CONFIG } from './config.js';
 import * as api from './api.js';
 import * as O from './ops.js';
@@ -98,7 +98,7 @@ async function autoPair(code) {
   $('#app').hidden = true; const p = $('#pair'); p.hidden = false;
   p.innerHTML = `<div class="pair-card">
     <img src="icons/badge.svg" alt="" class="pair-badge" width="96" height="96">
-    <h1>Sydney’s Kitchen</h1><p class="script">orders, baking &amp; pickups</p>
+    <h1>On the Farm Management</h1><p class="script">orders, baking &amp; pickups</p>
     <div class="spinner" aria-hidden="true"></div>
     <p>Pairing this device…</p>
   </div>`;
@@ -120,25 +120,25 @@ function showPair(msg) {
     const personal = !!who;
     p.innerHTML = `<div class="pair-card">
       <img src="icons/badge.svg" alt="" class="pair-badge" width="96" height="96">
-      <h1>Sydney’s Kitchen</h1><p class="script">orders, baking &amp; pickups</p>
+      <h1>On the Farm Management</h1><p class="script">orders, baking &amp; pickups</p>
       ${msg ? `<p class="note warn">${esc(msg)}</p>` : ''}
-      <h2>Add Sydney’s Kitchen to your Home Screen first</h2>
+      <h2>Add On the Farm Management to your Home Screen first</h2>
       <p>${personal ? 'This keeps the app signed in on this iPhone or iPad. Your code isn’t used up here, so you’ll type it into the app once it’s on your Home Screen.' : 'This keeps the app signed in on your iPhone or iPad. You only need one pairing code.'}</p>
       <ol class="install-steps">
         <li><b>On iPhone:</b> tap the Share button at the bottom of Safari (the square with the arrow pointing up).</li>
         <li><b>On iPad:</b> tap the Share button at the top of Safari (the same square with the arrow).</li>
         <li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li>
-        <li>Open <b>Kitchen</b> from your Home Screen${code ? ' and type this code there:' : ' and type your personal code there.'}</li>
+        <li>Open <b>On the Farm</b> from your Home Screen${code ? ' and type this code there:' : ' and type your personal code there.'}</li>
       </ol>
       ${code ? `<p class="pair-code-show mono" aria-label="Pairing code">${esc(prettyCode(code))}</p>
-      <p class="note">${personal ? `This is <b>${esc(who)}’s</b> personal code. Type it into the Home Screen app. It keeps working on ${esc(who)}’s other phones and iPads too, so keep it private.` : 'This code is still unused, and it’s good for 30 minutes.'}</p>` : `<p class="small muted">Your personal code is in the order Sheet: <b>Sydney on the Farm › Kitchen app: show or reset a person’s code</b>.</p>
+      <p class="note">${personal ? `This is <b>${esc(who)}’s</b> personal code. Type it into the Home Screen app. It keeps working on ${esc(who)}’s other phones and iPads too, so keep it private.` : 'This code is still unused, and it’s good for 30 minutes.'}</p>` : `<p class="small muted">Your personal code is in the order Sheet: <b>Sydney on the Farm › On the Farm Management: show or reset a person’s code</b>.</p>
       <p><button type="button" class="linkbtn pair-anyway" data-act="pair-safari">Pair in Safari anyway</button></p>`}
     </div>`;
     return;
   }
   p.innerHTML = `<div class="pair-card">
     <img src="icons/badge.svg" alt="" class="pair-badge" width="96" height="96">
-    <h1>Sydney’s Kitchen</h1><p class="script">orders, baking &amp; pickups</p>
+    <h1>On the Farm Management</h1><p class="script">orders, baking &amp; pickups</p>
     ${msg ? `<p class="note warn">${esc(msg)}</p>` : ''}
     <form data-form="pair" class="stack" autocomplete="off">
       <label class="field"><span>${who ? esc(who) + '’s code' : 'Your personal code'}</span><input name="code" class="mono big" inputmode="text" autocapitalize="characters" spellcheck="false" placeholder="ABCDE-FGHJK" value="${esc(code)}" required maxlength="20"></label>
@@ -146,7 +146,7 @@ function showPair(msg) {
       <button class="btn primary big" type="submit">${icon('lock')} Sign in this device</button>
       <p class="err" id="pair-err" role="alert"></p>
     </form>
-    <p class="small muted">Everyone has their own code. Find yours in the order Sheet: <b>Sydney on the Farm › Kitchen app: show or reset a person’s code</b>. A one-time code (for lending a device) works once, for 30 minutes.</p>
+    <p class="small muted">Everyone has their own code. Find yours in the order Sheet: <b>Sydney on the Farm › On the Farm Management: show or reset a person’s code</b>. A one-time code (for lending a device) works once, for 30 minutes.</p>
   </div>`;
 }
 function showApp() { $('#pair').hidden = true; $('#app').hidden = false; }
@@ -171,7 +171,7 @@ function render() {
   parseHash();
   if (Bk.booksOnly()) return renderBooksOnly();     // BOOKS HOOK: Tara (Accountant) sees the books only
   const navView = S.view === 'add' ? 'orders' : (MORE_VIEWS.includes(S.view) && !wide() ? 'more' : S.view);
-  $('#rail').innerHTML = `<div class="rail-brand"><img src="icons/badge.svg" alt="" width="44" height="44"><div><b>Sydney’s Kitchen</b><span>Sydney on the Farm</span></div></div>
+  $('#rail').innerHTML = `<div class="rail-brand"><img src="icons/badge.svg" alt="" width="44" height="44"><div><b>On the Farm Management</b><span>Sydney on the Farm</span></div></div>
     <nav aria-label="Sections">${NAV.filter(([v]) => v !== 'books' || canBooks()).map(([v, t]) => `<a href="#/${v}" class="${S.view === v || (v === 'orders' && S.view === 'add') ? 'on' : ''}" ${S.view === v ? 'aria-current="page"' : ''}>${icon(v)}<span>${t}</span>${v === 'orders' ? badge(reviewCount()) : ''}</a>`).join('')}</nav>
     <a href="#/add" class="btn primary rail-add">${icon('plus')}<span>Phone order</span></a>`;
   if (S.view === 'books' && Bk.desk()) $('#rail').innerHTML = Bk.railHtml(false);     // BOOKS HOOK: computer layout gets the books sidebar
@@ -179,7 +179,7 @@ function render() {
   renderBanner();
   const views = { today: vToday, orders: vOrders, bake: vBake, lists: vLists, run: vRun, customers: vCustomers, sales: vSales, menu: vMenu, more: vMore, add: vAdd, books: Bk.vBooks, weeks: P.vWeeks, products: P.vProducts, recipes: P.vRecipes, batches: P.vBatches };
   $('#view').innerHTML = (views[S.view] || vToday)();
-  document.title = (NAV.find(n => n[0] === S.view) || ['', 'Sydney’s Kitchen'])[1] + ' · Sydney’s Kitchen';
+  document.title = (NAV.find(n => n[0] === S.view) || ['', 'On the Farm Management'])[1] + ' · On the Farm Management';
   $('#app').dataset.view = S.view;
 }
 /* BOOKS HOOK: the Accountant's code opens the books only (the server sends no orders or customers). */
@@ -190,7 +190,7 @@ function renderBooksOnly() {
   $('#tabs').innerHTML = Bk.BOOKS_TABS.map(([h, t, i]) => { const o = on(h) || (h === 'books/settings' && ['books/settings', 'books/history', 'books/income', 'books/yearend', 'books/mileage', 'books/bank'].includes(here)); return `<a href="#/${h}" class="${o ? 'on' : ''}" ${o ? 'aria-current="page"' : ''}>${icon(i)}<span>${t}</span></a>`; }).join('');
   renderBanner();
   $('#view').innerHTML = Bk.vBooks();
-  document.title = 'Books · Sydney’s Kitchen';
+  document.title = 'Books · On the Farm Management';
   $('#app').dataset.view = 'books';
 }
 const badge = n => n ? `<span class="count" aria-label="${n} to review">${n}</span>` : '';
@@ -432,11 +432,11 @@ function vMenu() {
       <label class="field price"><span>Dozen</span><input name="dozen_price" inputmode="decimal" placeholder="No price yet" value="${p.dozen_price == null ? '' : p.dozen_price.toFixed(2)}"></label>` : ''}
       <button class="btn" type="submit">Save</button></form></li>`).join('')}</ul></section>
   <section class="card"><h2>Checklist</h2><p class="small muted">Change the weekly list and the per-order packing list.</p><button class="btn" data-act="edit-template">Edit checklists</button></section>
-  <section class="card"><h2>Signed in as ${esc(meName())}</h2><p class="small muted">These are ${esc(meName())}’s phones, iPads and computers that are signed in to Sydney’s Kitchen.</p>
+  <section class="card"><h2>Signed in as ${esc(meName())}</h2><p class="small muted">These are ${esc(meName())}’s phones, iPads and computers that are signed in to On the Farm Management.</p>
     ${devs ? `<ul class="rows">${devs.map(d => `<li class="row"><span><b>${esc(d.name)}${d.this_device ? ' (this one)' : ''}</b><small>Signed in ${esc(O.fmtTime(d.created, CONFIG.TIMEZONE))} · last used ${esc(O.fmtTime(d.last_used, CONFIG.TIMEZONE))}</small></span><button class="btn danger" data-act="revoke" data-dev="${esc(d.id)}">Sign out</button></li>`).join('')}</ul>` : `<button class="btn" data-act="devices">Show my devices</button>`}
-    <p class="small muted">To add a device, open Sydney’s Kitchen on it and type your personal code. If a phone is lost, sign it out here (or from the Sheet: Sydney on the Farm › Kitchen app: signed-in devices), and ask for a new code if you think someone saw it.</p>
+    <p class="small muted">To add a device, open On the Farm Management on it and type your personal code. If a phone is lost, sign it out here (or from the Sheet: Sydney on the Farm › On the Farm Management: signed-in devices), and ask for a new code if you think someone saw it.</p>
     <button class="btn" data-act="signout">Sign out this device</button></section>
-  <p class="small muted center">Sydney’s Kitchen ${esc(S.snap.version || '')} · ${esc(meName())} · ${esc((api.auth.device() || {}).name || '')}</p>`;
+  <p class="small muted center">On the Farm Management ${esc(S.snap.version || '')} · ${esc(meName())} · ${esc((api.auth.device() || {}).name || '')}</p>`;
 }
 const spotRow = (s, i) => `<div class="spot" data-spot><input type="hidden" name="spot_id" value="${esc(s.id)}"><label class="field"><span>Place</span><input name="spot_label" value="${esc(s.label)}" maxlength="80" required></label><label class="field"><span>Times</span><input name="spot_times" value="${esc(s.times)}" maxlength="60"></label><button type="button" class="iconbtn" data-act="del-spot" aria-label="Remove ${esc(s.label)}">${icon('x')}</button></div>`;
 

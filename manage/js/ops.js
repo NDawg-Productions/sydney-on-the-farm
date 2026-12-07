@@ -1,4 +1,4 @@
-/* Sydney's Kitchen: pure view logic (no DOM). Shared by the app and the Node tests. */
+/* On the Farm Management: pure view logic (no DOM). Shared by the app and the Node tests. */
 export const ACTIVE = ['Confirmed', 'Approved', 'Paid', 'Baked', 'Packed', 'Ready', 'Picked up', 'Delivered'];
 export const DONE = ['Picked up', 'Delivered'];
 export const STAGE_STEPS = ['Confirmed', 'Paid', 'Baked', 'Packed', 'Ready', 'Done'];

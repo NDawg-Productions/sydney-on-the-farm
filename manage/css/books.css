@@ -1,4 +1,4 @@
-/* Sydney's Kitchen: Books (bookkeeping). Uses the colours and parts in manage.css. */
+/* On the Farm Management: Books (bookkeeping). Uses the colours and parts in manage.css. */
 .bk-h{font:600 1.1rem var(--serif);margin:1.2rem 0 .5rem;color:var(--ink)}
 .bk-year select{min-height:40px;border:1px solid var(--line);border-radius:999px;background:var(--paper);padding:0 .8rem;font:800 .9rem var(--sans);color:var(--ink)}
 .bk-hero{text-align:center;background:linear-gradient(180deg,var(--paper),var(--blush));border-color:var(--rose)}

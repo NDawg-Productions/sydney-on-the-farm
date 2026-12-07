@@ -2296,7 +2296,7 @@ var qrcode = function() {
     return qrcode;
 }));
 
-/* Sydney's Kitchen: tiny wrapper used by the "Set up management app" dialog in the Sheet.
+/* On the Farm Management: tiny wrapper used by the "Set up management app" dialog in the Sheet.
  * QR code generator above: Copyright (c) 2009 Kazuhiko Arase, MIT licence. */
 (function (g) {
   g.SydQR = { svg: function (text, cell) { var q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag(cell || 5, 8); } };
