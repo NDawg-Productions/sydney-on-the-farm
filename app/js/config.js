@@ -28,6 +28,7 @@ export const CONFIG = {
   // Main website links (the disclaimer page lives on the main site).
   MAIN_SITE_URL: 'https://sydneyonthefarm.ca/',
   DISCLAIMER_URL: 'https://sydneyonthefarm.ca/disclaimer.html',
+  PRIVACY_URL: 'https://sydneyonthefarm.ca/privacy.html',
 
   CONTACT_EMAIL: 'hi@sydneyonthefarm.ca',
   INSTAGRAM_URL: 'https://www.instagram.com/sydneybakesonthefarm/',

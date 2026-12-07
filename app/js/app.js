@@ -285,7 +285,7 @@ function homeView() {
   ${footer()}`;
 }
 const footer = () => `<footer class="foot"><p>Sydney on the Farm <span class="direct-tag">Direct</span> · Parkland County, near Devon, AB</p>
-  <p>Prepared in a home kitchen that is not subject to inspection. Not for resale. <a href="${esc(CONFIG.DISCLAIMER_URL)}">Disclaimer</a></p></footer>`;
+  <p>Prepared in a home kitchen that is not subject to inspection. Not for resale. <a href="${esc(CONFIG.DISCLAIMER_URL)}">Disclaimer</a> · <a href="${esc(CONFIG.PRIVACY_URL)}">Privacy</a></p></footer>`;
 
 let filter = 'all', availFilter = 'now';      /* menu: 'now' = Available now (default), 'soon' = Coming soon */
 /* "Available now" = what can be ordered today; "Coming soon" = everything on the menu that can't be ordered yet (no prices invented). */
@@ -443,6 +443,7 @@ function checkoutView() {
     <div class="field"><label class="check"><input id="ack" type="checkbox" required aria-describedby="ack-err"><span>I understand this food is home-prepared in a kitchen that is not inspected, and it is not for resale. <a href="${esc(CONFIG.DISCLAIMER_URL)}" target="_blank" rel="noopener">Read the disclaimer</a></span></label><div class="err" id="ack-err"></div></div>
     <button class="btn btn-block" id="send" type="submit">${sendLabel(isCustom)}</button>
     <div class="err" id="send-err" role="alert"></div>
+    <p class="small muted" style="margin-top:.6rem">We use your details only to take, bake, charge for and hand over your order. Square processes your card payment. <a href="${esc(CONFIG.PRIVACY_URL)}" target="_blank" rel="noopener">Privacy policy</a></p>
     <p class="small muted" style="margin-top:.6rem">${isCustom ? 'No payment is taken in the app. Sydney reviews every custom order and emails you a Square payment link with your total once she approves it.' : (autoConfirms() ? "No payment is taken in the app. Your order is confirmed right away, and you'll get a Square payment link with your total on the next screen and by email." : "No payment is taken in the app. After Sydney confirms your order, she'll email you a Square payment link with your total.")}</p>
   </form>
   <aside class="card summary" aria-label="Order summary"><h2>Your order</h2><ul class="lines">${cart.map(l => { const p = BY[l.product_id], o = optLabel(p, l.option_id); return `<li><span>${qtyLabel(l.quantity, p)} ${esc(p.name)}${o ? ' (' + esc(o) + ')' : ''}</span><span>${money(lineTotal(p, l.option_id, l.quantity))}</span></li>`; }).join('')}</ul><div class="totals" id="checkout-totals"><span>Estimated total</span><span>${totalText(cartTotals(cart))}</span></div><a class="small" href="#/cart">Edit cart</a></aside>
@@ -517,7 +518,7 @@ function aboutView() {
   <section class="card section"><h2>Home kitchen &amp; food safety</h2>
     <div class="legal"><p>Prepared in a home kitchen that is not subject to inspection.</p><p class="nfr">Not for resale.</p></div>
     <p>Sydney bakes low-risk treats like cookies in her home kitchen. Our kitchen is not subject to inspection. It handles wheat, milk, eggs, nuts and soy. Please tell us about allergies when you order.</p>
-    <a class="btn btn-ghost" href="${esc(CONFIG.DISCLAIMER_URL)}">Read the full disclaimer</a></section>
+    <a class="btn btn-ghost" href="${esc(CONFIG.DISCLAIMER_URL)}">Read the full disclaimer</a> <a class="btn btn-ghost" href="${esc(CONFIG.PRIVACY_URL)}">Privacy policy</a></section>
   <section class="card section" id="install"><h2>Install the app</h2>
     <h3>iPhone or iPad</h3>${iosSteps}
     <h3 style="margin-top:.8rem">Android</h3><ol class="steps"><li>Open this page in <b>Chrome</b>.</li><li>Tap <b>Install app</b> (or the ⋮ menu, then <b>Add to Home screen</b> / <b>Install app</b>).</li></ol>
