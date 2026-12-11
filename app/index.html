@@ -29,8 +29,35 @@
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
+  /* Privacy: never send an order number (SOF-...) or an email address to Google Analytics,
+     whether it is in the page address, the # route (for example #/done/<order number>) or the page title. */
+  function sotfGaClean(s) {
+    return String(s == null ? '' : s)
+      .replace(/SOF-[A-Z0-9]{4,8}-[A-Z0-9]{2,8}/gi, '')
+      .replace(/[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi, '')
+      .replace(/[?&](order_id|orderId|email)=[^&#]*/gi, '')
+      .replace(/\/$/, '');
+  }
+  function sotfGaLocation() {
+    var h = location.hash || '';
+    if (/^#\/?$/.test(h)) h = '';
+    return sotfGaClean(location.origin + location.pathname + location.search + h);
+  }
+  function sotfGaTitle() { return sotfGaClean(document.title); }
   gtag('js', new Date());
+  gtag('set', { page_location: sotfGaLocation(), page_title: sotfGaTitle() });
   gtag('config', 'G-0YGS4M1E68');
+  /* Each screen is a # route. Send one sanitized page view per screen change. */
+  window.sotfGaLastPage = sotfGaLocation();
+  addEventListener('hashchange', function () {
+    setTimeout(function () {
+      var loc = sotfGaLocation();
+      if (loc === window.sotfGaLastPage) return;
+      window.sotfGaLastPage = loc;
+      gtag('set', { page_location: loc, page_title: sotfGaTitle() });
+      gtag('event', 'page_view', { page_location: loc, page_title: sotfGaTitle() });
+    }, 0);
+  });
 </script>
 </head>
 <body>

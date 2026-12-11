@@ -30,7 +30,23 @@
 <script>
   window.dataLayer = window.dataLayer || [];
   function gtag(){dataLayer.push(arguments);}
+  /* Privacy: never send an order number (SOF-...) or an email address to Google Analytics,
+     whether it is in the page address, the # route (for example #/done/<order number>) or the page title. */
+  function sotfGaClean(s) {
+    return String(s == null ? '' : s)
+      .replace(/SOF-[A-Z0-9]{4,8}-[A-Z0-9]{2,8}/gi, '')
+      .replace(/[A-Za-z0-9._%+-]+(@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/gi, '')
+      .replace(/[?&](order_id|orderId|email)=[^&#]*/gi, '')
+      .replace(/\/$/, '');
+  }
+  function sotfGaLocation() {
+    var h = location.hash || '';
+    if (/^#\/?$/.test(h)) h = '';
+    return sotfGaClean(location.origin + location.pathname + location.search + h);
+  }
+  function sotfGaTitle() { return sotfGaClean(document.title); }
   gtag('js', new Date());
+  gtag('set', { page_location: sotfGaLocation(), page_title: sotfGaTitle() });
   gtag('config', 'G-0YGS4M1E68');
 </script>
 </head>
@@ -67,12 +83,12 @@
         <li>We use them only to take, bake, confirm, charge for and hand over your order, and to keep our business and tax records.</li>
         <li>Payments are handled by Square. You type your card details into Square, not into our site. We never see your full card number.</li>
         <li>We don&rsquo;t sell your information, and we don&rsquo;t use advertising trackers. We use Google Analytics to count visits to our website and app.</li>
-        <li>You can ask to see, correct or delete your information at any time: <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a>.</li>
+        <li>You can ask to see, correct or delete your information at any time: <a href="mailto:orders@sydneyonthefarm.ca">orders@sydneyonthefarm.ca</a>.</li>
       </ul>
     </div>
 
     <h2>Who we are</h2>
-    <p>Sydney on the Farm is a home bakery run by Sydney (formerly Sydney Bakes on the Farm), at <a href="https://www.sydneyonthefarm.ca">www.sydneyonthefarm.ca</a>. We are the organization responsible for the personal information described on this page. Sydney is our privacy contact. You can reach her at <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a>.</p>
+    <p>Sydney on the Farm is a home bakery run by Sydney (formerly Sydney Bakes on the Farm), at <a href="https://www.sydneyonthefarm.ca">www.sydneyonthefarm.ca</a>. We are the organization responsible for the personal information described on this page. Sydney is our privacy contact. You can reach her at <a href="mailto:orders@sydneyonthefarm.ca">orders@sydneyonthefarm.ca</a>.</p>
     <p>This policy covers our website, the <a href="https://www.sydneyonthefarm.ca/app/">Sydney on the Farm Direct app</a>, and orders and messages we handle by email, in person or on social media.</p>
 
     <h2>What we collect</h2>
@@ -142,24 +158,8 @@
     <h3>Where your information is kept</h3>
     <p>Google, Square and GitHub use computer systems in several countries, including outside Canada. This means your information may be stored or processed outside Canada, where it can be subject to the laws of that country.</p>
 
-    <h2>Other ways to pay</h2>
-    <p>We normally ask you to pay by Square link. If we agree with you to take cash at pickup or an Interac e-Transfer, we record the amount and how you paid in our books. An e-Transfer goes through your bank, so your bank sees your name and email address and handles the transfer under its own privacy policy. We receive the sender&rsquo;s name and email address from the e-Transfer notice, and we use them only to match the payment to your order.</p>
-
-    <h2 id="cookies">Cookies, device storage and tracking</h2>
-    <p><strong>We do not use advertising trackers</strong> (such as a Facebook pixel) on our website or app. The only analytics tool we use is Google Analytics, described below.</p>
-    <p><strong>Google Analytics.</strong> Our website and the Farm Direct app use Google Analytics (Google Analytics 4), a service from Google, to see how many people visit and which pages they use, so we can understand what is helpful and improve the site. Google Analytics uses cookies, small files stored in your browser. It collects details such as the pages you visit, the page that linked you here, your device and browser type, and your approximate location. Google Analytics does <strong>not</strong> get your name, email, phone number, allergy notes or order details from the order form, and we never add them to it. We only send a simple count when an order goes through. Google processes this information for us under its own <a href="https://policies.google.com/privacy" rel="noopener">privacy policy</a>. <strong>To opt out</strong>, you can install <a href="https://tools.google.com/dlpage/gaoptout" rel="noopener">Google&rsquo;s Google Analytics opt-out browser add-on</a>, or block or delete cookies for this site in your browser settings. The site and ordering still work if you do.</p>
-    <p>Our website and app do save a few things on your own phone or computer, using your browser&rsquo;s local storage. They stay on your device, and we do not use them to track you:</p>
-    <ul>
-      <li><strong>Your cart</strong> (the items and quantities you have chosen).</li>
-      <li><strong>A saved copy of the menu</strong>, so it loads faster and still works if your connection drops.</li>
-      <li><strong>In the Farm Direct app:</strong> &ldquo;My orders&rdquo; (up to your last 50 orders, with the details you entered, such as your name, email, phone and notes) and your preferences, so you can check an order&rsquo;s status without typing it all again.</li>
-      <li><strong>Saved app files.</strong> The Farm Direct app also uses a &ldquo;service worker&rdquo; to keep its own files on your device so it opens quickly and works offline.</li>
-    </ul>
-    <p>You can clear all of this at any time in your browser or phone settings (clear the site data for sydneyonthefarm.ca), or by removing an order under &ldquo;My orders&rdquo; in the app. Clearing it does not affect the order record we hold. If you use a shared or public device, please clear it when you are done.</p>
-    <p>Pages run by other companies, such as Square&rsquo;s payment page, Google, Instagram and Facebook, may use cookies of their own. Their privacy policies explain how.</p>
-
     <h2 id="keep">How long we keep it</h2>
-    <p>Order records, including the contact details and notes in them, are kept in our Google Sheet for up to <strong>six years</strong>. We keep them that long because they are part of our sales records, and the Canada Revenue Agency generally requires businesses to keep records for six years from the end of the last tax year they relate to (see <a href="https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/rc188/keeping-records.html" rel="noopener">CRA: Keeping records</a>). After that, we delete them.</p>
+    <p>We keep order records, including the contact details and notes in them, for <strong>six years</strong>. After six years they are <strong>deleted automatically</strong> from our system. We keep them that long because they are part of our sales records, and the Canada Revenue Agency generally requires businesses to keep records for six years from the end of the last tax year they relate to (see <a href="https://www.canada.ca/en/revenue-agency/services/forms-publications/publications/rc188/keeping-records.html" rel="noopener">CRA: Keeping records</a>).</p>
     <p>Emails we send and receive stay in our Gmail account until we delete them. Your Farm Direct app history stays on your device until you clear it.</p>
     <p>If you ask us to delete your information sooner, we will remove what we can, such as your name, phone number and allergy notes, and keep only the order number, date, amount and payment details we need for our books.</p>
 
@@ -183,7 +183,7 @@
     <p>We may need to confirm who you are first (for example, by replying from the email address you used to order). We aim to answer within 30 days, and we do not charge for a simple request.</p>
 
     <h2>Questions and complaints</h2>
-    <p>If you have a question or a concern, please email Sydney first at <a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a>. We will do our best to put it right.</p>
+    <p>If you have a question or a concern, please email Sydney first at <a href="mailto:orders@sydneyonthefarm.ca">orders@sydneyonthefarm.ca</a>. We will do our best to put it right.</p>
     <p>If you are not satisfied, you also have the right to complain to a privacy commissioner:</p>
     <ul>
       <li><a href="https://www.priv.gc.ca/en/report-a-concern/" rel="noopener">Office of the Privacy Commissioner of Canada</a> (federal privacy law, <abbr title="Personal Information Protection and Electronic Documents Act">PIPEDA</abbr>). Their <a href="https://www.priv.gc.ca/en/privacy-topics/privacy-laws-in-canada/the-personal-information-protection-and-electronic-documents-act-pipeda/pipeda-compliance-help/guide_org" rel="noopener">Privacy Guide for Businesses</a> explains the rules businesses follow.</li>
@@ -199,16 +199,16 @@
       <p>Privacy contact: Sydney</p>
       <p>Parkland County, near Devon, Alberta</p>
       <p><a href="https://www.sydneyonthefarm.ca">www.sydneyonthefarm.ca</a></p>
-      <p><a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a></p>
+      <p><a href="mailto:orders@sydneyonthefarm.ca">orders@sydneyonthefarm.ca</a></p>
     </div>
-    <p class="small muted ahs-note">Looking for allergen and food-safety information? See our <a href="disclaimer.html">food information &amp; disclaimer</a>. A one-page printed version of this notice is available at pickups and markets.</p>
+    <p class="small muted ahs-note">Looking for allergen and food-safety information? See our <a href="disclaimer.html">food information &amp; disclaimer</a>. Our order confirmation emails include a link to this privacy policy.</p>
   </div>
 </main>
 <footer class="site-footer">
   <picture><source type="image/webp" srcset="assets/img/badge-cream.webp"><img src="assets/img/badge-cream.png" alt="Sydney on the Farm badge" width="120" height="120" loading="lazy"></picture>
   <p class="foot-name">Sydney on the Farm</p>
   <p>Parkland County, near Devon, Alberta</p>
-  <p class="small"><a href="mailto:hi@sydneyonthefarm.ca">hi@sydneyonthefarm.ca</a> · <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">@sydneybakesonthefarm</a> · <a href="https://www.facebook.com/sydneybakesonthefarm" rel="noopener">Facebook</a></p>
+  <p class="small"><a href="mailto:orders@sydneyonthefarm.ca">orders@sydneyonthefarm.ca</a> · <a href="https://www.instagram.com/sydneybakesonthefarm/" rel="noopener">@sydneybakesonthefarm</a> · <a href="https://www.facebook.com/sydneybakesonthefarm" rel="noopener">Facebook</a></p>
   <p class="foot-links small"><a href="products.html">Products</a> <a href="order.html">Order</a> <a href="disclaimer.html">Food information &amp; disclaimer</a> <a href="privacy.html" aria-current="page">Privacy policy</a></p>
   <p class="small"><a href="https://www.sydneyonthefarm.ca/app/" rel="noopener">Get the Sydney on the Farm Direct app</a></p>
   <p class="foot-legal">Prepared in a home kitchen that is not subject to inspection.<br>Not for resale.</p>
