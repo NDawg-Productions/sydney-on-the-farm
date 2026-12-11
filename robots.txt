@@ -1,0 +1,6 @@
+# Sydney on the Farm - https://sydneyonthefarm.ca
+User-agent: *
+Allow: /
+Disallow: /manage/
+
+Sitemap: https://sydneyonthefarm.ca/sitemap.xml
