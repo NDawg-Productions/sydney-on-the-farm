@@ -627,6 +627,8 @@ function bindCheckout() {
       const totalTextSaved = res.total_text || (tot.total_known ? ('$' + Number(tot.total).toFixed(2) + ' CAD') : (tot.subtotal != null && tot.delivery_pending ? ('$' + Number(tot.subtotal).toFixed(2) + ' CAD + delivery (Sydney will confirm)') : ''));
       store.saveOrder({ order_id: res.order_id, status: res.status, demo: !!res.demo, order_type: res.order_type || 'regular', confirmed: res.confirmed === true, payment_link: res.payment_link || '', payment_instructions: res.payment_instructions || '', created_at: payload.submitted_at, payload: { ...payload, order_id: res.order_id }, total: res.total != null ? res.total : tot.total, total_text: totalTextSaved });
       store.setCart([]);
+      // Google Analytics: count a successful order. No personal data or order details are sent.
+      try { if (!res.demo && typeof window.gtag === 'function') window.gtag('event', 'order_submitted', { order_source: 'app' }); } catch {}
       location.hash = '#/done/' + encodeURIComponent(res.order_id);
     } catch (x) {
       err('send', (x && x.message && !/^HTTP |fetch|network|offline/i.test(x.message) && x.message.length < 240) ? x.message : "Sorry, your order didn't go through. Your cart is saved. Please try again in a moment.");

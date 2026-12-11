@@ -407,6 +407,8 @@
         setDateMin(); renderLocations(); syncMethod();
         render();
         showOk(id, data);
+        /* Google Analytics: count a successful order. No personal data or order details are sent. */
+        try { if (typeof window.gtag === 'function') window.gtag('event', 'order_submitted', { order_source: 'website' }); } catch (e) {}
       })
       .catch(function (err) {
         showFail(err && err.fromServer ? err.message : null);
