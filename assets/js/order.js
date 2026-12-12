@@ -230,7 +230,7 @@
     var cd = document.getElementById('custom-date-hint'); if (cd) { cd.hidden = !custom; var cdn = document.getElementById('custom-days'); if (cdn && c) cdn.textContent = c.min_lead_days; }
     /* sizes that can't be ordered */
     modeBlock = false;
-    if (custom && c.max_dozens > 0 && dz > c.max_dozens + 1e-9) { msg = 'Custom orders on this form go up to ' + dozensText(c.max_dozens) + '. Please reduce your order, or email ' + (CFG.CONTACT_EMAIL || 'hi@sydneyonthefarm.ca') + ' about a larger one.'; modeBlock = true; }
+    if (custom && c.max_dozens > 0 && dz > c.max_dozens + 1e-9) { msg = 'Custom orders on this form go up to ' + dozensText(c.max_dozens) + '. Please reduce your order, or email ' + (CFG.CONTACT_EMAIL || 'orders@sydneyonthefarm.ca') + ' about a larger one.'; modeBlock = true; }
     else if (!custom && ordering && weekLeft() != null && ordering.open !== false && dz > weekLeft() + 1e-9) {
       msg = weekLeft() > 0 ? 'Only ' + dozensText(weekLeft()) + ' left ' + weekText() + '. Please reduce your order.' : 'The dozens ' + weekText() + ' are spoken for. Please choose another week.'; modeBlock = true;
     }

@@ -22,8 +22,8 @@ window.SOTF_CONFIG = {
   // Thursday pickup day already set the timing, so there is no separate "days' notice" rule.
   MIN_LEAD_DAYS: 0,
 
-  // Contact + social. The customer email is hi@sydneyonthefarm.ca everywhere.
-  CONTACT_EMAIL: 'hi@sydneyonthefarm.ca',
+  // Contact + social. Order questions go to orders@sydneyonthefarm.ca. General contact (footers, home, products, food info) is hi@sydneyonthefarm.ca.
+  CONTACT_EMAIL: 'orders@sydneyonthefarm.ca',
 
   // Pickup spots (Thursdays, free). The live Sheet sends the same list in its menu answer; this copy is the fallback.
   PICKUP_DAY: 'Thursday',

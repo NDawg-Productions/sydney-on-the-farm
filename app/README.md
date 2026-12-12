@@ -13,7 +13,7 @@ These files are published under the `/app/` folder of the main site so they shar
 The manifest `start_url` and `scope`, and the service worker registration, are set to `/app/`. The main site does not register a service worker. If one is added later, it must not use the root scope `/`, or it will take over `/app/`.
 
 ## Ordering
-`ENDPOINT` in `js/config.js` is **empty**, so the app shows "Online ordering coming soon" and sends nothing. Customers can still browse the menu. To request cookies in the meantime they can email hi@sydneyonthefarm.ca or message Instagram or Facebook. When the order system (Google Apps Script web app, `/exec` URL) is turned on, paste its URL into `ENDPOINT` (and into the main site's `ORDER_ENDPOINT`) and push. The request format is in `ORDER_PAYLOAD.md`.
+`ENDPOINT` in `js/config.js` is **empty**, so the app shows "Online ordering coming soon" and sends nothing. Customers can still browse the menu. To request cookies in the meantime they can email orders@sydneyonthefarm.ca or message Instagram or Facebook. When the order system (Google Apps Script web app, `/exec` URL) is turned on, paste its URL into `ENDPOINT` (and into the main site's `ORDER_ENDPOINT`) and push. The request format is in `ORDER_PAYLOAD.md`.
 
 To test checkout without a backend, set `DEMO: true` in `js/config.js` (don't leave this on for the live site) or open the app with `?demo=1`. In demo mode, orders stay on the device and a banner says they aren't sent.
 
