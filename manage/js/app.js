@@ -5,12 +5,13 @@ import * as O from './ops.js';
 import { icon } from './icons.js';
 import * as P from './platform.js';
 import * as Bk from './books.js';     // BOOKS HOOK
+import * as St from './stats.js';
 const { esc, money, money0, dz, fmtDay } = O;
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
 const S = { snap: null, week: null, view: 'today', arg: '', filters: { week: 'current', q: '', status: 'all', method: 'all', spot: 'all' }, includeReview: false, loading: false, lastError: '' };
-const NAV = [['today', 'Today'], ['orders', 'Orders'], ['bake', 'Bake list'], ['batches', 'Batches'], ['lists', 'Checklist'], ['run', 'Pickup & delivery'], ['weeks', 'Weeks'], ['products', 'Products'], ['recipes', 'Recipes'], ['customers', 'Customers'], ['sales', 'Sales'], ['books', 'Books'], ['menu', 'Settings']];
+const NAV = [['today', 'Today'], ['orders', 'Orders'], ['bake', 'Bake list'], ['batches', 'Batches'], ['lists', 'Checklist'], ['run', 'Pickup & delivery'], ['weeks', 'Weeks'], ['products', 'Products'], ['recipes', 'Recipes'], ['customers', 'Customers'], ['sales', 'Sales'], ['stats', 'Stats'], ['books', 'Books'], ['menu', 'Settings']];
 const TABS = [['today', 'Today'], ['orders', 'Orders'], ['bake', 'Bake'], ['batches', 'Batches'], ['more', 'More']];
-const MORE_VIEWS = ['lists', 'run', 'weeks', 'products', 'recipes', 'customers', 'sales', 'books', 'menu'];
+const MORE_VIEWS = ['lists', 'run', 'weeks', 'products', 'recipes', 'customers', 'sales', 'stats', 'books', 'menu'];
 const canBooks = () => !!(S.snap && S.snap.me && S.snap.me.books && S.snap.me.books.view);     // BOOKS HOOK
 const wide = () => window.matchMedia('(min-width: 768px)').matches;
 
@@ -177,7 +178,7 @@ function render() {
   if (S.view === 'books' && Bk.desk()) $('#rail').innerHTML = Bk.railHtml(false);     // BOOKS HOOK: computer layout gets the books sidebar
   $('#tabs').innerHTML = TABS.map(([v, t]) => `<a href="#/${v}" class="${navView === v ? 'on' : ''}" ${navView === v ? 'aria-current="page"' : ''}>${icon(v)}<span>${t}</span>${v === 'orders' ? badge(reviewCount()) : ''}</a>`).join('');
   renderBanner();
-  const views = { today: vToday, orders: vOrders, bake: vBake, lists: vLists, run: vRun, customers: vCustomers, sales: vSales, menu: vMenu, more: vMore, add: vAdd, books: Bk.vBooks, weeks: P.vWeeks, products: P.vProducts, recipes: P.vRecipes, batches: P.vBatches };
+  const views = { today: vToday, orders: vOrders, bake: vBake, lists: vLists, run: vRun, customers: vCustomers, sales: vSales, stats: St.vStats, menu: vMenu, more: vMore, add: vAdd, books: Bk.vBooks, weeks: P.vWeeks, products: P.vProducts, recipes: P.vRecipes, batches: P.vBatches };
   $('#view').innerHTML = (views[S.view] || vToday)();
   document.title = (NAV.find(n => n[0] === S.view) || ['', 'On the Farm Management'])[1] + ' · On the Farm Management';
   $('#app').dataset.view = S.view;
@@ -442,7 +443,7 @@ const spotRow = (s, i) => `<div class="spot" data-spot><input type="hidden" name
 
 /* ---------- More (phone) ---------- */
 function vMore() {
-  return header('More') + `<nav class="morelist" aria-label="More">${[['lists', 'Checklist'], ['run', 'Pickup & delivery run sheet'], ['weeks', 'Weeks: book ahead, pause, stock'], ['products', 'Products, photos & specials'], ['recipes', 'Recipes'], ['customers', 'Customers'], ['sales', 'Sales by week']].concat(canBooks() ? [['books', 'Books: receipts & expenses']] : []).concat([['menu', 'Settings'], ['add', 'Add a phone order']]).map(([v, t]) => `<a href="#/${v}" class="row">${icon(v === 'add' ? 'plus' : v)}<span><b>${t}</b></span>${icon('next')}</a>`).join('')}</nav>
+  return header('More') + `<nav class="morelist" aria-label="More">${[['lists', 'Checklist'], ['run', 'Pickup & delivery run sheet'], ['weeks', 'Weeks: book ahead, pause, stock'], ['products', 'Products, photos & specials'], ['recipes', 'Recipes'], ['customers', 'Customers'], ['sales', 'Sales by week'], ['stats', 'Stats: website visits & orders']].concat(canBooks() ? [['books', 'Books: receipts & expenses']] : []).concat([['menu', 'Settings'], ['add', 'Add a phone order']]).map(([v, t]) => `<a href="#/${v}" class="row">${icon(v === 'add' ? 'plus' : v)}<span><b>${t}</b></span>${icon('next')}</a>`).join('')}</nav>
   <p class="small muted center">Signed in as ${esc(meName())} on ${esc((api.auth.device() || {}).name || 'this device')}. <button class="linkbtn" data-act="signout">Sign out this device</button></p>`;
 }
 
@@ -518,7 +519,7 @@ document.addEventListener('click', async e => {
   if (a === 'filter') { S.filters.status = el.dataset.status; if (el.tagName !== 'A') { e.preventDefault(); render(); } return; }
   e.preventDefault();
   if (a === 'pair-safari') { allowSafariPair = true; if (pairCodeFromLocation()) takePairCode(); return showPair(); }
-  if (a === 'refresh') return refresh(true);
+  if (a === 'refresh') { if (S.view === 'stats') St.load(true); return refresh(true); }
   if (a === 'week') { S.week = el.dataset.week; S.filters.week = 'current'; if (el.dataset.to) go(el.dataset.to); return render(); }
   if (a === 'approve' && o) return doStage(o, o.custom ? 'Approved' : 'Confirmed', { notify: true });
   if (a === 'decline' && o) return reasonSheet(o, 'Declined');
@@ -594,4 +595,5 @@ new MutationObserver(() => $$('[data-w]').forEach(s => { s.style.width = s.datas
 if ('serviceWorker' in navigator && location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1') { navigator.serviceWorker && navigator.serviceWorker.register('sw.js').catch(() => {}); }
 P.init({ S, api, O, icon, header, weekBar, run, toast, openSheet, closeSheet, render, go, wide });
 Bk.init({ S, api, O, icon, header, run, toast, openSheet, closeSheet, render, go, wide });     // BOOKS HOOK
+St.init({ S, api, O, icon, header, toast, render, go, wide });
 boot();

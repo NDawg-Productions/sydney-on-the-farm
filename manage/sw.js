@@ -1,7 +1,7 @@
 /* On the Farm Management service worker: keeps the app itself available offline. Order data is never cached here
  * (requests to the order system always go to the network); the app keeps its own last snapshot on the device. */
-const CACHE = 'kitchen-v5';     // rename to On the Farm Management
-const SHELL = ['./', 'index.html', 'css/manage.css', 'css/books.css', 'js/books.js', 'js/books-desk.js', 'js/app.js', 'js/api.js', 'js/ops.js', 'js/config.js', 'js/icons.js', 'js/platform.js', 'js/batches.js', 'manifest.webmanifest',
+const CACHE = 'kitchen-v6';     // rename to On the Farm Management
+const SHELL = ['./', 'index.html', 'css/manage.css', 'css/books.css', 'js/books.js', 'js/books-desk.js', 'js/app.js', 'js/api.js', 'js/ops.js', 'js/config.js', 'js/icons.js', 'js/platform.js', 'js/batches.js', 'js/stats.js', 'manifest.webmanifest',
   'icons/badge.svg', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'fonts/Fraunces-SoftSemiBold.woff2', 'fonts/NunitoSans-Regular.woff2', 'fonts/NunitoSans-Bold.woff2', 'fonts/NunitoSans-ExtraBold.woff2', 'fonts/Caveat-SemiBold.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
