@@ -30,7 +30,7 @@ export const CONFIG = {
   DISCLAIMER_URL: 'https://sydneyonthefarm.ca/disclaimer.html',
   PRIVACY_URL: 'https://sydneyonthefarm.ca/privacy.html',
 
-  CONTACT_EMAIL: 'orders@sydneyonthefarm.ca',
+  CONTACT_EMAIL: 'hi@sydneyonthefarm.ca',
   INSTAGRAM_URL: 'https://www.instagram.com/sydneybakesonthefarm/',
   FACEBOOK_URL: 'https://www.facebook.com/sydneybakesonthefarm',
   // Shown wherever a price is blank. Never invent a price. Regular cookies are priced in data/products.json.
